@@ -25,9 +25,13 @@ function toast(msg, type = 'ok') { const t = document.createElement('div'); t.cl
 async function act(fn, okMsg) { try { const r = await fn(); if (okMsg) toast(okMsg); return r; } catch (e) { toast(e.message, 'err'); } }
 function modal(html) { $('#modal-root').innerHTML = `<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal">${html}</div></div>`; }
 function closeModal() {
+  const wasQr = Boolean($('#qrSvgWrap'));
   if (typeof stopQrModalTimer === 'function') stopQrModalTimer();
   if (typeof stopQrScanner === 'function') stopQrScanner();
   $('#modal-root').innerHTML = '';
+  if (wasQr && S.view === 'profile' && S.user && S.user.role === 'student' && typeof refreshProfileAttendance === 'function') {
+    refreshProfileAttendance();
+  }
 }
 function digits(el) { if (el) el.value = el.value.replace(/\D/g, '').slice(0, 10); }
 const RX = {
@@ -56,8 +60,21 @@ function isGmailOrDemo(em) {
 }
 
 /* ---------- auth screen (matching reference screenshots 1, 4, 5) ---------- */
+const EYE_OPEN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a21.77 21.77 0 0 1 5.06-5.94"/><path d="M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 7 11 7a21.8 21.8 0 0 1-3.17 4.36"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+function togglePw(id, btn) {
+  const inp = $('#' + id);
+  if (!inp) return;
+  const show = inp.type === 'password';
+  inp.type = show ? 'text' : 'password';
+  if (btn) {
+    btn.innerHTML = show ? EYE_OFF : EYE_OPEN;
+    btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    btn.title = show ? 'Hide password' : 'Show password';
+  }
+}
 const pillField = (ic, id, ph, type = 'text', extra = '') =>
-  `<div class="field-pill"><span class="field-ic">${ic}</span><span class="field-div"></span><input id="${id}" type="${type}" placeholder="${ph}" ${extra}></div>`;
+  `<div class="field-pill"><span class="field-ic">${ic}</span><span class="field-div"></span><input id="${id}" type="${type}" placeholder="${ph}" ${extra}>${type === 'password' ? `<button type="button" class="pw-eye" onclick="togglePw('${id}', this)" aria-label="Show password" title="Show password">${EYE_OPEN}</button>` : ''}</div>`;
 
 function setAuthTab(tab) {
   S.authTab = tab;
@@ -538,7 +555,8 @@ function openAddStaffModal() {
     <label>Full name *</label><input id="sf_name" placeholder="Mr. Ramesh">
     <label>Gmail *</label><input id="sf_email" type="email" placeholder="warden@gmail.com">
     <label>Phone (10 digits)</label><input id="sf_phone" inputmode="numeric" maxlength="10" oninput="digits(this)">
-    <label>Strong password (8+ chars, A-z, 0-9, !@#) *</label><input id="sf_pw" type="password" value="Pass@123">
+    <label>Strong password (8+ chars, A-z, 0-9, !@#) *</label>
+    <div class="pw-wrap"><input id="sf_pw" type="password" value="Pass@123"><button type="button" class="pw-eye" onclick="togglePw('sf_pw', this)" aria-label="Show password" title="Show password">${EYE_OPEN}</button></div>
     <div class="actions" style="justify-content:flex-end">
       <button class="btn ghost" onclick="closeModal()">Cancel</button>
       <button class="btn blue" onclick="saveAdminStaff()">Save staff</button>
@@ -777,13 +795,15 @@ const VIEWS = {
 
   async profile() {
     const u = await api('/me'), col = u.college || S.college || {};
+    const att = u.role === 'student' ? await api('/mess/attendance/me').catch(() => null) : null;
     return `<div class="card" style="max-width:640px"><h3>${esc(u.name)} <span class="chip">${esc(u.role)}</span></h3>
     <div class="meta">${esc(col.name || u.college_name || '')} (Code: ${esc(col.code || u.college_code || '-')}) · ${esc(u.email)}${u.student_id ? ' · Roll ' + esc(u.student_id) : ''}</div>
     <div class="row"><div><label>Phone</label><input id="p_phone" inputmode="numeric" maxlength="10" oninput="digits(this)" value="${esc(u.phone || '')}"></div><div><label>Emergency contact</label><input id="p_em" inputmode="numeric" maxlength="10" oninput="digits(this)" value="${esc(u.emergency_contact || '')}"></div></div>
     ${u.role === 'student' ? `<div class="row"><div><label>Block</label><input id="p_block" value="${esc(u.block || '')}"></div><div><label>Room</label><input id="p_room" value="${esc(u.room || '')}"></div></div>
     <div class="row"><div><label>Parent name</label><input id="p_pn" value="${esc(u.parent_name || '')}"></div><div><label>Parent phone</label><input id="p_pp" inputmode="numeric" maxlength="10" oninput="digits(this)" value="${esc(u.parent_phone || '')}"></div></div><label>Parent email</label><input id="p_pe" placeholder="parent@gmail.com" value="${esc(u.parent_email || '')}">` : ''}
     <div class="actions"><button class="btn blue" onclick="saveProfile()">Save profile</button></div>
-    ${u.role === 'student' ? `<div class="qr-profile-bar"><div><b>Student Digital QR Pass</b><div class="meta">Temporary 60-second QR code for Gate Security &amp; Mess Attendance</div></div><button type="button" class="btn blue" onclick="openMyQrModal()">📱 My QR Code</button></div>` : ''}
+    ${u.role === 'student' ? `<div class="qr-profile-bar"><div><b>Student Digital QR Pass</b><div class="meta">Temporary 60-second QR code for Gate Security &amp; Mess Attendance</div></div><button type="button" class="btn blue" onclick="openMyQrModal()">📱 My QR Code</button></div>
+    <div id="profileAttWrap">${renderProfileAttHtml(att)}</div>` : ''}
     </div>`;
   },
 
@@ -895,7 +915,17 @@ function complaintCard(c, staff) {
 }
 
 /* ---------- actions ---------- */
-async function submitLeave() { if (await act(() => api('/leaves', { method: 'POST', body: { destination: v('l_dest'), from_dt: v('l_from'), to_dt: v('l_to'), reason: v('l_reason') } }), 'Request sent. The AI agent is on it')) go('s_leave'); }
+async function submitLeave() {
+  const r = await act(() => api('/leaves', { method: 'POST', body: { destination: v('l_dest'), from_dt: v('l_from'), to_dt: v('l_to'), reason: v('l_reason') } }));
+  if (!r) return;
+  const pn = r.parent_notify || {};
+  if (pn.email === 'sent') toast('Outpass submitted & parent notified via email');
+  else if (pn.email === 'not_configured') toast('Outpass submitted (SMTP email not configured on server)', 'err');
+  else if (pn.email === 'no_address') toast('Outpass submitted (no parent email found in profile)', 'err');
+  else if (pn.email) toast('Outpass submitted, but parent email failed: ' + pn.email, 'err');
+  else toast('Outpass submitted successfully');
+  go('s_leave');
+}
 async function extDecide(id, approve) { if (await act(() => api(`/extensions/${id}/decision`, { method: 'POST', body: { approve } }), approve ? 'Extension approved' : 'Extension rejected')) go(S.view); }
 async function analyze() { const r = await act(() => api('/ai/complaint-analyze', { method: 'POST', body: { text: v('c_text') } })); if (r) $('#c_prev').innerHTML = `<div class="item"><b>AI understood:</b> ${chip(r.category)} priority <b>${r.priority}</b> · ${esc(r.location)}<div class="meta">Will be routed to ${esc(r.routed_to)} (${r.engine})</div></div>`; }
 async function submitComplaint() { if (await act(() => api('/complaints', { method: 'POST', body: { text: v('c_text') } }), 'Complaint submitted')) go('s_comp'); }
@@ -1050,6 +1080,38 @@ async function aiLeave() {
   $('#l_dest').value = r.destination || ''; $('#l_reason').value = r.reason || ''; $('#l_from').value = r.from_dt; $('#l_to').value = r.to_dt;
   toast('AI filled the form (' + r.engine + '). Please check the details before submitting');
 }
+function renderProfileAttHtml(a) {
+  if (!a) return '<div class="att-profile-box"><div class="meta">Mess attendance unavailable right now.</div></div>';
+  const todayList = a.today_records || [];
+  const latestToday = todayList[0];
+  const present = todayList.length > 0;
+  const recs = a.records || [];
+  return `<div class="att-profile-box">
+    <div class="item-h" style="align-items:center;margin-bottom:10px">
+      <h3 style="margin:0">🍽️ Mess Attendance</h3>
+      <button type="button" class="btn ghost sm" onclick="refreshProfileAttendance()">↻ Sync</button>
+    </div>
+    <div class="att-status-banner ${present ? 'present' : ''}">
+      <div>
+        <b>Today (${esc(a.today || 'Today')}): ${present ? 'Present ✅' : 'Not recorded yet'}</b>
+        <div class="meta">${present ? `${esc((latestToday.meal || '').toUpperCase())} · ${fmt(latestToday.time)}${latestToday.via ? ' · via ' + esc(latestToday.via) : ''}` : 'Show My QR Code to Mess Incharge to record today\'s attendance'}</div>
+      </div>
+      <span class="chip ${present ? 'c-Active' : 'c-PENDING'}">Month: ${esc(a.percent)}%</span>
+    </div>
+    <div class="meta" style="font-weight:700;margin-bottom:6px">Recent Attendance History</div>
+    <div class="att-hist-list">
+      ${recs.slice(0, 6).map(r => `<div class="att-hist-row"><span><b>${esc(r.date)}</b> · ${esc((r.meal || '').toUpperCase())}</span><span class="meta">${fmt(r.time)}${r.via ? ' · ' + esc(r.via) : ''}</span></div>`).join('') || '<div class="meta">No attendance records yet.</div>'}
+    </div>
+  </div>`;
+}
+async function refreshProfileAttendance() {
+  const wrap = $('#profileAttWrap');
+  if (!wrap) return;
+  try {
+    const a = await api('/mess/attendance/me');
+    wrap.innerHTML = renderProfileAttHtml(a);
+  } catch { }
+}
 async function markAtt() { const r = await act(() => api('/mess/attendance', { method: 'POST', body: { roll: v('a_roll'), meal: v('a_meal') } })); if (r) { toast(r.name + ' marked present'); go('m_att'); } }
 async function refreshMessAttTable() {
   const wrap = $('#m_att_table');
@@ -1087,10 +1149,16 @@ async function openMyQrModal() {
     <div class="meta" id="qrCampusMeta">Show this QR to the Watchman (Gate) or Mess Incharge (Meals).</div>
     <div class="actions" style="justify-content:center;margin-top:16px">
       <button type="button" class="btn ghost sm" onclick="refreshMyQr()">↻ Refresh Now</button>
+      <button type="button" class="btn ghost sm" onclick="copyQrToken()">📋 Copy Code</button>
       <button type="button" class="btn blue" onclick="closeModal()">Close</button>
     </div>
   </div>`);
   await refreshMyQr();
+}
+
+function copyQrToken() {
+  if (!QR_STATE.currentToken) return toast('QR Code is still loading', 'err');
+  copyText(QR_STATE.currentToken, 'QR code copied');
 }
 
 async function refreshMyQr() {
@@ -1101,6 +1169,7 @@ async function refreshMyQr() {
   try {
     const r = await api('/qr/token', { method: 'POST' });
     if (!$('#qrSvgWrap')) return;
+    QR_STATE.currentToken = r.token;
     $('#qrSvgWrap').innerHTML = r.qr_svg;
     QR_STATE.rem = Number(r.expires_in) || 60;
     if ($('#qrCampusMeta')) {
@@ -1148,6 +1217,7 @@ function tickMyQr() {
 
 function stopQrScanner() {
   if (QR_STATE.raf) { cancelAnimationFrame(QR_STATE.raf); QR_STATE.raf = null; }
+  if (QR_STATE.loopTimer) { clearTimeout(QR_STATE.loopTimer); QR_STATE.loopTimer = null; }
   if (QR_STATE.stream) {
     QR_STATE.stream.getTracks().forEach(t => t.stop());
     QR_STATE.stream = null;
@@ -1188,12 +1258,23 @@ function openQrScannerModal(mode) {
       <div class="scan-reticle" aria-hidden="true"></div>
       <div id="scanCamStatus" style="position:absolute;bottom:10px;left:12px;right:12px;text-align:center;font-size:.8rem;color:#EFF6FF;background:rgba(15,23,42,.72);padding:5px 10px;border-radius:999px">Tap Start Camera to begin scanning</div>
     </div>
+    <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
+      <input id="scanManualTok" placeholder="Or paste/scan QR code here..." onkeydown="if(event.key==='Enter')submitManualQr()">
+      <button type="button" class="btn ghost sm" style="flex:none" onclick="submitManualQr()">Verify</button>
+    </div>
     <canvas id="scanCanvas" class="hidden"></canvas>
     <div id="scanResultBox"></div>
     <div class="actions" style="justify-content:flex-end;margin-top:14px">
       <button type="button" class="btn ghost" onclick="closeModal()">Close</button>
     </div>
   </div>`);
+}
+
+function submitManualQr() {
+  const val = v('scanManualTok').trim();
+  if (!val) return toast('Paste or enter a QR code first', 'err');
+  $('#scanManualTok').value = '';
+  submitScannedToken(val);
 }
 
 async function startQrCamera() {
@@ -1222,12 +1303,42 @@ async function startQrCamera() {
   }
 }
 
-async function decodeImageData(canvas, ctx) {
-  if (typeof window.jsQR === 'function') {
-    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const code = window.jsQR(imgData.data, imgData.width, imgData.height, { inversionAttempts: 'dontInvert' });
-    if (code && code.data) return code.data;
+async function decodeImageData(canvas, ctx, multiPass = false) {
+  const tryJsQr = (c, cx) => {
+    if (typeof window.jsQR !== 'function') return null;
+    const imgData = cx.getImageData(0, 0, c.width, c.height);
+    const code = window.jsQR(imgData.data, imgData.width, imgData.height, { inversionAttempts: 'attemptBoth' });
+    return (code && code.data) ? code.data : null;
+  };
+  let found = tryJsQr(canvas, ctx);
+  if (found) return found;
+
+  // Retry on center reticle crop for webcam glare or full-screen screenshots
+  if (canvas.width >= 320 && canvas.height >= 240) {
+    const cw = Math.round(canvas.width * 0.62), ch = Math.round(canvas.height * 0.62);
+    const sx = Math.round((canvas.width - cw) / 2), sy = Math.round((canvas.height - ch) / 2);
+    const sub = document.createElement('canvas');
+    sub.width = cw; sub.height = ch;
+    const sctx = sub.getContext('2d', { willReadFrequently: true });
+    sctx.drawImage(canvas, sx, sy, cw, ch, 0, 0, cw, ch);
+    found = tryJsQr(sub, sctx);
+    if (found) return found;
   }
+
+  // Additional scaled-down pass for high-resolution uploaded screenshots/photos
+  if (multiPass && Math.max(canvas.width, canvas.height) > 900) {
+    const scale = 800 / Math.max(canvas.width, canvas.height);
+    const sc = document.createElement('canvas');
+    sc.width = Math.round(canvas.width * scale);
+    sc.height = Math.round(canvas.height * scale);
+    const sctx = sc.getContext('2d', { willReadFrequently: true });
+    sctx.fillStyle = '#FFFFFF';
+    sctx.fillRect(0, 0, sc.width, sc.height);
+    sctx.drawImage(canvas, 0, 0, sc.width, sc.height);
+    found = tryJsQr(sc, sctx);
+    if (found) return found;
+  }
+
   if (QR_STATE.detector) {
     try {
       const codes = await QR_STATE.detector.detect(canvas);
@@ -1245,7 +1356,7 @@ async function scanCameraLoop() {
     canvas.height = vid.videoHeight;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
-    const tok = await decodeImageData(canvas, ctx);
+    const tok = await decodeImageData(canvas, ctx, false);
     if (tok) {
       const now = Date.now();
       if (tok !== QR_STATE.lastTok || now - QR_STATE.lastTs > 3500) {
@@ -1256,7 +1367,9 @@ async function scanCameraLoop() {
     }
   }
   if (QR_STATE.stream) {
-    QR_STATE.raf = requestAnimationFrame(() => setTimeout(scanCameraLoop, 120));
+    QR_STATE.loopTimer = setTimeout(() => {
+      if (QR_STATE.stream) QR_STATE.raf = requestAnimationFrame(scanCameraLoop);
+    }, 120);
   }
 }
 
@@ -1268,13 +1381,13 @@ async function scanQrImageFile(input) {
   img.onload = async () => {
     URL.revokeObjectURL(url);
     const canvas = $('#scanCanvas') || document.createElement('canvas');
-    canvas.width = img.width || 400;
-    canvas.height = img.height || 400;
-    const ctx = canvas.getContext('2d');
+    canvas.width = img.naturalWidth || img.width || 600;
+    canvas.height = img.naturalHeight || img.height || 600;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    const tok = await decodeImageData(canvas, ctx);
+    const tok = await decodeImageData(canvas, ctx, true);
     if (!tok) return toast('No QR code detected in this image', 'err');
     await submitScannedToken(tok);
   };
@@ -1292,9 +1405,9 @@ async function submitScannedToken(tok) {
     if (QR_STATE.mode === 'gate') {
       const r = await api('/gate/qr-scan', { method: 'POST', body: { token: tok } });
       box.innerHTML = `<div class="scan-res ok">
-        <b>✅ ${esc(r.action)} Recorded</b><br>
+        <b>✅ ${esc(r.action)} Recorded · Outpass ${esc(r.outpass_status || r.action)}</b><br>
         <b>${esc(r.student_name)}</b> (${esc(r.roll || '-')})${r.block || r.room ? ' · ' + esc(r.block) + ' ' + esc(r.room) : ''}<br>
-        Campus Status: <b>${esc(r.campus_status)}</b> · ${fmt(r.time)}
+        Status: <b>${esc(r.campus_status)}</b> · ${fmt(r.time)}
       </div>`;
       toast(r.message);
       gateLoad();

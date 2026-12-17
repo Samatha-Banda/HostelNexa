@@ -1,7 +1,10 @@
-import os, html as _h, smtplib, requests
+import os, re, html as _h, smtplib, requests, traceback
 from datetime import datetime
 from email.message import EmailMessage
+from dotenv import load_dotenv
 from db import db, new_id
+
+load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
 
 
 def now_iso():
@@ -27,7 +30,7 @@ def notify_role(role, title, message, type="info", college_id=None):
 
 
 def smtp_ready():
-    return bool(os.getenv("SMTP_HOST") and os.getenv("SMTP_USER") and os.getenv("SMTP_PASS"))
+    return bool((os.getenv("SMTP_HOST") or "").strip() and (os.getenv("SMTP_USER") or "").strip() and (os.getenv("SMTP_PASS") or "").strip())
 
 
 def sms_ready():
@@ -36,21 +39,42 @@ def sms_ready():
 
 def send_email(to, subject, body, html=None, college_id=None):
     """Returns 'sent', 'not_configured', 'no_address' or 'failed: reason'."""
+    to = (to or "").strip()
     if not to:
         status = "no_address"
     elif not smtp_ready():
         status = "not_configured"
     else:
+        host = (os.getenv("SMTP_HOST") or "").strip()
+        port = int((os.getenv("SMTP_PORT") or "587").strip() or 587)
+        user = (os.getenv("SMTP_USER") or "").strip()
+        pw = re.sub(r"\s+", "", os.getenv("SMTP_PASS") or "")
+        sender_raw = (os.getenv("SMTP_FROM") or user).strip()
+        sender = sender_raw if ("<" in sender_raw and ">" in sender_raw) else f"HostelNexa <{sender_raw}>"
         try:
             m = EmailMessage()
-            m["From"] = f"HostelNexa <{os.getenv('SMTP_FROM') or os.getenv('SMTP_USER')}>"; m["To"] = to; m["Subject"] = subject
+            m["From"] = sender
+            m["To"] = to
+            m["Subject"] = subject
             m.set_content(body)
-            if html: m.add_alternative(html, subtype="html")
-            with smtplib.SMTP(os.getenv("SMTP_HOST"), int(os.getenv("SMTP_PORT") or 587), timeout=12) as s:
-                s.starttls(); s.login(os.getenv("SMTP_USER"), os.getenv("SMTP_PASS").replace(" ", "")); s.send_message(m)
+            if html:
+                m.add_alternative(html, subtype="html")
+            if port == 465:
+                with smtplib.SMTP_SSL(host, port, timeout=15) as s:
+                    s.login(user, pw)
+                    s.send_message(m)
+            else:
+                with smtplib.SMTP(host, port, timeout=15) as s:
+                    s.ehlo()
+                    s.starttls()
+                    s.ehlo()
+                    s.login(user, pw)
+                    s.send_message(m)
             status = "sent"
         except Exception as e:
-            status = "failed: " + str(e)[:110]
+            status = "failed: " + str(e)[:140]
+            print(f"[EMAIL ERROR] host={host}:{port} user={user} to={to} err={e!r}")
+            traceback.print_exc()
     log_doc = {"_id": new_id("E"), "to": to, "subject": subject, "status": status, "created_at": now_iso()}
     if college_id:
         log_doc["college_id"] = college_id

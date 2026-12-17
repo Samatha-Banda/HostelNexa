@@ -3,6 +3,7 @@ import csv
 import html as _h
 import io
 import os
+import re
 import secrets
 import time as _time
 import qrcode
@@ -780,21 +781,26 @@ def create_leave(b: LeaveIn, request: Request, u=Depends(require("student"))):
 
 
 @app.get("/api/leaves/my")
-def my_leaves(u=Depends(require("student"))):
+def my_leaves(request: Request, u=Depends(require("student"))):
     out = []
+    base = str(request.base_url)
     for l in db.leaves.find({"student_id": u["_id"]}).sort("created_at", -1):
-        link = l.get("parent_link") or (f"{agent.public_base()}/parent.html?t={l['parent_token']}" if l.get("parent_token") else None)
+        cur_link = l.get("parent_link") or ""
+        if l.get("parent_token") and (not cur_link or agent._is_stale_private_url(cur_link)):
+            link = f"{agent.public_base(base)}/parent.html?t={l['parent_token']}"
+        else:
+            link = cur_link or (f"{agent.public_base(base)}/parent.html?t={l['parent_token']}" if l.get("parent_token") else None)
         l = clean(l); l["parent_link"] = link if l["status"] == "PENDING_PARENT" else None
         out.append(l)
     return out
 
 
 @app.post("/api/leaves/{lid}/remind")
-def remind(lid: str, u=Depends(current_user)):
+def remind(lid: str, request: Request, u=Depends(current_user)):
     l = get_or_404("leaves", lid, college_id=u.get("college_id"))
     if u["role"] == "student" and l["student_id"] != u["_id"]:
         raise HTTPException(403, "Not your request")
-    run(agent.remind_parent, l)
+    run(agent.remind_parent, l, False, str(request.base_url))
     return l["parent_notify"]
 
 
@@ -1009,7 +1015,10 @@ def fb_respond(fid: str, b: TextIn, u=Depends(require(*STAFF))):
 
 @app.get("/api/mess/attendance/me")
 def my_att(u=Depends(require("student"))):
-    return {"percent": ai.attendance_pct(u["_id"]), "records": list(db.mess_attendance.find({"student_id": u["_id"]}).sort("time", -1).limit(30))}
+    day = datetime.now().strftime("%Y-%m-%d")
+    recs = list(db.mess_attendance.find({"student_id": u["_id"]}).sort("time", -1).limit(30))
+    today_recs = [r for r in recs if r.get("date") == day]
+    return {"percent": ai.attendance_pct(u["_id"]), "today": day, "today_records": today_recs, "records": recs}
 
 
 @app.post("/api/mess/attendance")
@@ -1049,12 +1058,20 @@ def _ensure_qr_identity(u: dict) -> str:
 
 
 def _qr_svg(payload: str) -> str:
-    img = qrcode.make(payload, image_factory=qsvg.SvgPathImage, box_size=10, border=3)
+    qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=10, border=4)
+    qr.add_data(payload)
+    qr.make(fit=True)
+    img = qr.make_image(image_factory=qsvg.SvgPathImage)
     buf = io.BytesIO()
     img.save(buf)
     svg = buf.getvalue().decode("utf-8")
     if svg.startswith("<?xml"):
         svg = svg.split("?>", 1)[1].lstrip()
+    # Add crisp edge rendering and solid white background for reliable screen/photo scanning
+    svg = svg.replace("<svg ", '<svg shape-rendering="crispEdges" ', 1)
+    idx = svg.find(">")
+    if idx != -1:
+        svg = svg[: idx + 1] + '<rect width="100%" height="100%" fill="#ffffff"/>' + svg[idx + 1 :]
     return svg
 
 
@@ -1075,15 +1092,21 @@ def _require_mess_scanner(u=Depends(require(*STAFF))):
 
 
 def _validate_qr_token(raw_token: str, scanner: dict):
-    tok = (raw_token or "").strip()
+    raw = (raw_token or "").strip()
+    m = re.search(r"HNQR1\.[A-Za-z0-9_-]+", raw)
+    tok = m.group(0) if m else raw
     if not tok or not tok.startswith("HNQR1."):
+        print(f"[QR SCAN] Invalid format by {scanner.get('email')}: raw={raw[:40]!r}")
         raise HTTPException(400, "Invalid QR Code. Please scan a valid HostelNexa student QR.")
     rec = db.qr_tokens.find_one({"token": tok})
     if not rec:
+        print(f"[QR SCAN] Token not found in DB ({dbm.DB_MODE}) by {scanner.get('email')}: tok={tok}")
         raise HTTPException(404, "Invalid QR Code. Token not recognized.")
     if rec.get("college_id") != scanner.get("college_id"):
+        print(f"[QR SCAN] College mismatch: token={rec.get('college_id')} scanner={scanner.get('college_id')}")
         raise HTTPException(403, "Access denied: QR code belongs to another college")
     if rec.get("revoked") or _time.time() > float(rec.get("expires_at", 0)):
+        print(f"[QR SCAN] Expired/revoked: tok={tok} revoked={rec.get('revoked')}")
         raise HTTPException(400, "QR Code Expired. Please refresh your QR Code.")
     stu = db.users.find_one({"_id": rec.get("student_id"), "role": "student"})
     if not stu or stu.get("college_id") != scanner.get("college_id"):
@@ -1139,66 +1162,47 @@ def gate_qr_scan(b: QrScanIn, u=Depends(_require_gate_scanner)):
     cid = u["college_id"]
     sid = stu["_id"]
 
-    active_out = db.leaves.find_one({"college_id": cid, "student_id": sid, "status": {"$in": ["OUT", "OVERDUE"]}})
-    approved_leave = db.leaves.find_one({"college_id": cid, "student_id": sid, "status": "APPROVED"})
+    active_out = db.leaves.find_one({"college_id": cid, "student_id": sid, "status": {"$in": ["OUT", "OVERDUE"]}}, sort=[("exit_time", -1)])
+    approved_leave = db.leaves.find_one({"college_id": cid, "student_id": sid, "status": "APPROVED"}, sort=[("from_dt", 1)])
 
     if active_out:
         run(agent.mark_return, active_out, u)
         action = "RETURN"
         campus_status = "INSIDE"
         leave_id = active_out["_id"]
+        updated_leave = db.leaves.find_one({"_id": leave_id}) or active_out
+        outpass_status = updated_leave.get("status", "RETURNED")
+        event_time = updated_leave.get("return_time") or now_iso()
     elif approved_leave:
+        if datetime.now() > datetime.fromisoformat(approved_leave["to_dt"]):
+            raise HTTPException(400, "Outpass has expired (expected return time has already passed).")
         run(agent.mark_exit, approved_leave, u, True)
         action = "EXIT"
         campus_status = "OUTSIDE"
         leave_id = approved_leave["_id"]
+        updated_leave = db.leaves.find_one({"_id": leave_id}) or approved_leave
+        outpass_status = updated_leave.get("status", "OUT")
+        event_time = updated_leave.get("exit_time") or now_iso()
     else:
-        cur = (stu.get("campus_status") or "INSIDE").upper()
-        if cur == "OUTSIDE":
-            action = "RETURN"
-            campus_status = "INSIDE"
-        else:
-            action = "EXIT"
-            campus_status = "OUTSIDE"
-        leave_id = None
-        when = now_iso()
-        db.gate_logs.insert_one({
-            "_id": new_id("G"),
-            "college_id": cid,
-            "leave_id": None,
-            "student_id": sid,
-            "student_name": stu["name"],
-            "roll": stu.get("student_id") or "",
-            "action": action,
-            "time": when,
-            "security": u["name"],
-            "mode": "QR_GATE",
-        })
-        notify(
-            sid,
-            "Exit recorded" if action == "EXIT" else "Return recorded",
-            f"Gate {action.lower()} recorded via QR scan by {u['name']}",
-            "info" if action == "EXIT" else "success",
-            college_id=cid,
-        )
+        raise HTTPException(400, "No approved and valid outpass found for gate exit. Apply for an outpass and get approval first.")
 
-    when_iso = now_iso()
     db.users.update_one(
         {"_id": sid},
-        {"$set": {"campus_status": campus_status, "last_gate_action": action, "last_gate_time": when_iso}},
+        {"$set": {"campus_status": campus_status, "last_gate_action": action, "last_gate_time": event_time}},
     )
-    db.qr_tokens.update_one({"_id": rec["_id"]}, {"$set": {"gate_used": True, "gate_action": action, "gate_time": when_iso}})
+    db.qr_tokens.update_one({"_id": rec["_id"]}, {"$set": {"gate_used": True, "gate_action": action, "gate_time": event_time}})
     return {
         "ok": True,
         "action": action,
+        "outpass_status": outpass_status,
         "campus_status": campus_status,
         "student_name": stu["name"],
         "roll": stu.get("student_id") or "",
         "block": stu.get("block") or "",
         "room": stu.get("room") or "",
         "leave_id": leave_id,
-        "time": when_iso,
-        "message": f"{action} recorded for {stu['name']} — Status: {campus_status}",
+        "time": event_time,
+        "message": f"{action} recorded for {stu['name']} (Outpass {outpass_status})",
     }
 
 
@@ -1210,8 +1214,8 @@ def mess_qr_scan(b: MessQrScanIn, u=Depends(_require_mess_scanner)):
     rec, stu = _validate_qr_token(b.token, u)
     cid = u["college_id"]
     day = datetime.now().strftime("%Y-%m-%d")
-    if db.mess_attendance.find_one({"student_id": stu["_id"], "date": day, "meal": meal}):
-        raise HTTPException(400, f"{stu['name']} is already marked present for today's {meal}")
+    if db.mess_attendance.find_one({"student_id": stu["_id"], "date": day}):
+        raise HTTPException(400, "Your attendance has already been recorded for today.")
 
     when_iso = now_iso()
     db.mess_attendance.insert_one({
@@ -1236,7 +1240,7 @@ def mess_qr_scan(b: MessQrScanIn, u=Depends(_require_mess_scanner)):
         "meal": meal,
         "date": day,
         "time": when_iso,
-        "message": f"{stu['name']} marked present for {meal}",
+        "message": f"{stu['name']} marked present for {meal} ({day})",
     }
 
 

@@ -16,9 +16,10 @@
   --shadow:0 10px 28px rgba(8,71,158,.08);
 }
 *{box-sizing:border-box;margin:0;padding:0}
-html{scroll-behavior:smooth}
-body{font-family:'Nunito Sans',system-ui,sans-serif;color:var(--text);background:var(--cloud);line-height:1.55}
-h1,h2,h3,.brand,.stat b,.auth-title{font-family:'Sora',sans-serif}
+html{scroll-behavior:smooth;max-width:100%;overflow-x:hidden}
+body{font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;color:var(--text);background:var(--cloud);line-height:1.58;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;max-width:100%;overflow-x:hidden}
+h1,h2,h3,h4,.brand,.stat b,.auth-title{font-family:'Sora',sans-serif;letter-spacing:-.015em}
+.stat b,#qrSecLabel{font-variant-numeric:tabular-nums}
 .hidden{display:none!important}
 button{font-family:inherit;cursor:pointer;border:0}
 a{color:inherit;text-decoration:none}
@@ -254,8 +255,16 @@ a{color:inherit;text-decoration:none}
 .field-pill:focus-within{background:#FFFFFF;border-color:var(--royal);box-shadow:0 0 0 3px rgba(37,99,235,.14)}
 .field-ic{display:grid;place-items:center;width:24px;color:var(--royal);font-size:.98rem;flex:none}
 .field-div{width:1px;height:20px;background:#E5E7EB;margin:0 10px 0 6px;flex:none}
-.field-pill input,.field-pill select{border:0;padding:9px 2px;background:transparent;font-size:.91rem;color:var(--navy);width:100%}
+.field-pill input,.field-pill select{border:0;padding:9px 2px;background:transparent;font-size:.91rem;color:var(--navy);width:100%;min-width:0}
 .field-pill input:focus,.field-pill select:focus{outline:none;box-shadow:none}
+.pw-eye{
+  background:none;color:#64748B;display:grid;place-items:center;padding:6px;margin-left:4px;
+  border-radius:8px;flex:none;transition:color .15s,background .15s;
+}
+.pw-eye:hover{color:var(--blue);background:#EFF6FF}
+.pw-wrap{position:relative;display:flex;align-items:center}
+.pw-wrap input{padding-right:42px}
+.pw-wrap .pw-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);margin-left:0}
 .field-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 
 .btn-continue{width:100%;padding:12px 18px;border-radius:12px;background:linear-gradient(135deg,var(--navy),var(--royal));color:#fff;font-family:'Sora',sans-serif;font-weight:700;font-size:.94rem;letter-spacing:.01em;margin-top:4px;box-shadow:0 10px 22px rgba(37,99,235,.25);transition:.2s}
@@ -401,8 +410,9 @@ a{color:inherit;text-decoration:none}
 .stat.click{cursor:pointer}.stat.click:hover{transform:translateY(-4px);box-shadow:0 14px 28px rgba(8,71,158,.24)}
 .stat .arrow{position:absolute;right:14px;bottom:10px;font-style:normal;font-size:1.2rem;opacity:.85}
 
-.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:18px;align-items:start}
-.card{background:var(--card);border-radius:var(--r);padding:20px;box-shadow:var(--shadow);margin-bottom:18px;border:1px solid var(--line)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px;align-items:start}
+.cols > *{min-width:0}
+.card{background:var(--card);border-radius:var(--r);padding:20px;box-shadow:var(--shadow);margin-bottom:18px;border:1px solid var(--line);min-width:0}
 .card h3{font-size:1.04rem;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--ink)}
 .empty{padding:24px;text-align:center;color:var(--muted);border:2px dashed var(--line);border-radius:14px}
 label{display:block;font-weight:700;font-size:.84rem;margin:11px 0 4px;color:var(--ink)}
@@ -560,7 +570,7 @@ tr.today td{background:var(--blue-soft);font-weight:700}
 .info-cat-btn:hover{background:rgba(255,255,255,.24)}
 .info-cat-btn.on{background:#fff;color:#08479E;border-color:#fff;box-shadow:0 6px 14px rgba(16,42,67,.16)}
 
-.info-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:18px;align-items:stretch}
+.info-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:18px;align-items:stretch}
 .info-card{
   background:#fff;border:1px solid #DCE7F7;border-top:4px solid #2563EB;border-radius:18px;
   padding:20px 22px;box-shadow:0 10px 26px rgba(16,42,67,.06);
@@ -620,6 +630,19 @@ tr.today td{background:var(--blue-soft);font-weight:700}
 .scan-res.warn{background:#FFFBEB;border-color:#F59E0B;color:#92400E}
 .scan-res.err{background:#FEF2F2;border-color:#E5484D;color:#991B1B}
 
+/* Student Profile Mess Attendance sync */
+.att-profile-box{margin-top:18px;padding-top:18px;border-top:1px solid var(--line)}
+.att-status-banner{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  background:#EFF6FF;border:1px solid #BFDBFE;border-radius:14px;padding:12px 14px;margin-bottom:12px;
+}
+.att-status-banner.present{background:#ECFDF5;border-color:#A7F3D0}
+.att-hist-list{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.att-hist-row{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  padding:9px 12px;border:1px solid var(--line);border-radius:11px;background:#F8FAFC;font-size:.86rem;
+}
+
 @media print{body *{visibility:hidden}.print-pass,.print-pass *{visibility:visible}.print-pass{position:fixed;left:0;top:0;width:100%}}
 @media(max-width:1100px){
   .landing-hero{grid-template-columns:minmax(0,1fr) 380px;gap:20px;padding:18px 18px 24px}
@@ -634,12 +657,21 @@ tr.today td{background:var(--blue-soft);font-weight:700}
   .auth-corner{max-width:480px;margin:0 auto}
   .feature-grid,.workflow-grid{grid-template-columns:1fr}
   .landing-features,.landing-workflow{padding:26px 16px 30px}
-  #side{position:fixed;z-index:50;transform:translateX(-100%)}#side.open{transform:none}.burger{display:block}
+  #side{position:fixed;z-index:50;transform:translateX(-100%);box-shadow:12px 0 34px rgba(15,23,42,.28)}#side.open{transform:none}.burger{display:block}
   .row,.field-row{grid-template-columns:1fr}#main{padding:16px}.topbar{padding:12px 16px}
   .admin-hero{flex-direction:column;align-items:flex-start}
+  .stats{grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}
+  .notif-panel{right:12px;left:12px;width:auto;max-width:none}
 }
 @media(max-width:480px){
   .nav-badge{display:none}
   .auth-pills{grid-template-columns:1fr 1fr}
   .pill{font-size:.74rem;padding:8px 6px}
+  .card{padding:16px}
+  .btn{min-height:42px}
+  input,select,textarea{font-size:16px}
+  .qr-frame{width:min(220px,68vw);height:min(220px,68vw)}
+  .modal{padding:18px 16px;border-radius:18px}
+  .topbar h2{font-size:1.05rem}
+  .tracker{overflow-x:auto;padding-bottom:4px}
 }

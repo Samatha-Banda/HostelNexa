@@ -1,5 +1,6 @@
 """Agentic workflows. Every step is a named tool call written to the audit log."""
-import os, time, threading, secrets, html as _h
+import ipaddress, os, time, threading, secrets, socket, html as _h
+from urllib.parse import urlparse
 from datetime import datetime, timedelta
 from db import db, new_id, lookup_student_csv
 from notify import notify, notify_role, send_email, send_sms, now_iso
@@ -8,8 +9,35 @@ DEFAULTS = {"parent_required": True, "grace_minutes": 15, "max_days": 7, "remind
 ACTIVE = ["PENDING_PARENT", "PENDING_WARDEN", "APPROVED", "OUT", "OVERDUE"]
 
 
+def _local_ips():
+    ips = {"127.0.0.1", "localhost"}
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None):
+            ips.add(info[4][0])
+    except Exception:
+        pass
+    return ips
+
+
+def _is_stale_private_url(url: str) -> bool:
+    try:
+        host = urlparse(url).hostname or ""
+        if not host or host in _local_ips():
+            return False
+        ip = ipaddress.ip_address(host)
+        return ip.is_private and not ip.is_loopback
+    except ValueError:
+        return False
+
+
 def public_base(base_url=None):
-    return (os.getenv("PUBLIC_URL") or "").rstrip("/") or (base_url or "").rstrip("/") or "http://localhost:8000"
+    pub = (os.getenv("PUBLIC_URL") or "").strip().rstrip("/")
+    if pub and not _is_stale_private_url(pub):
+        return pub
+    req_base = (base_url or "").strip().rstrip("/")
+    if req_base:
+        return req_base
+    return "http://localhost:8000"
 
 
 def settings(college_id=None):
@@ -30,7 +58,7 @@ def _st(v):
 
 
 def _resolve_parent_contact(student):
-    """Resolve parent contact from student_profiles.csv and the users collection."""
+    """Resolve parent contact, prioritizing live DB user record with student_profiles.csv fallback."""
     uid = student.get("student_id") if "destination" in student else student.get("_id")
     db_user = db.users.find_one({"_id": uid}) if uid else None
     ref = db_user or student
@@ -41,14 +69,14 @@ def _resolve_parent_contact(student):
         "email": ref.get("email"),
     })
     return {
-        "parent_name": csv_row.get("parent_name") or ref.get("parent_name") or student.get("parent_name"),
-        "parent_email": (csv_row.get("parent_email") or ref.get("parent_email") or student.get("parent_email") or "").strip(),
-        "parent_phone": (csv_row.get("parent_phone") or ref.get("parent_phone") or student.get("parent_phone") or "").strip(),
+        "parent_name": ref.get("parent_name") or student.get("parent_name") or csv_row.get("parent_name"),
+        "parent_email": (ref.get("parent_email") or student.get("parent_email") or csv_row.get("parent_email") or "").strip(),
+        "parent_phone": (ref.get("parent_phone") or student.get("parent_phone") or csv_row.get("parent_phone") or "").strip(),
     }
 
 
 def _notify_parent(leave, reminder=False):
-    """Tool: send the approval link to the parent by email (and SMS if a gateway is configured)."""
+    """Tool: send the outpass notification / approval link to the parent by email (and SMS if configured)."""
     contact = _resolve_parent_contact(leave)
     if contact["parent_email"]:
         leave["parent_email"] = contact["parent_email"]
@@ -56,22 +84,49 @@ def _notify_parent(leave, reminder=False):
         leave["parent_phone"] = contact["parent_phone"]
     if contact["parent_name"]:
         leave["parent_name"] = contact["parent_name"]
-    name, link, e = leave["student_name"], leave["parent_link"], _h.escape
+    name, link, e = leave["student_name"], leave.get("parent_link"), _h.escape
     frm, to = leave["from_dt"].replace("T", " "), leave["to_dt"].replace("T", " ")
-    subject = ("Reminder: " if reminder else "") + f"Leave approval needed for {name}"
-    text = (f"Dear {leave.get('parent_name') or 'Parent'},\n\n{name} ({leave.get('roll')}) has requested hostel leave.\n\n"
-            f"Going to: {leave['destination']}\nLeaves: {frm}\nReturns: {to}\nReason: {leave['reason']}\n\n"
-            f"Open this link and tap Approve or Reject (no login needed):\n{link}\n\n- HostelNexa")
-    body = (f'<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;border:1px solid #e6e4f7;border-radius:16px;overflow:hidden">'
-            f'<div style="background:#08479E;color:#fff;padding:18px"><h2 style="margin:0">Leave approval needed</h2></div><div style="padding:18px">'
-            f'<p>Dear {e(leave.get("parent_name") or "Parent")},</p><p><b>{e(name)}</b> ({e(str(leave.get("roll")))}) has requested hostel leave.</p>'
-            f'<p>Going to: <b>{e(leave["destination"])}</b><br>Leaves: {e(frm)}<br>Returns: {e(to)}<br>Reason: {e(leave["reason"])}</p>'
-            f'<p style="text-align:center;margin:26px 0"><a href="{link}" style="background:#0e9f84;color:#fff;padding:14px 28px;border-radius:10px;text-decoration:none;font-weight:bold">Open request: Approve / Reject</a></p>'
-            f'<p style="color:#777;font-size:12px">No login needed. If the button does not work, open: {link}</p></div></div>')
+    req_dt = (leave.get("created_at") or now_iso()).replace("T", " ")
+    status_lbl = str(leave.get("status") or "PENDING_PARENT").replace("_", " ").title()
+    roll_txt = f" ({leave.get('roll')})" if leave.get("roll") else ""
+    subject = ("Reminder: " if reminder else "") + f"Hostel Outpass Application for {name}"
+    text = (
+        f"Dear {leave.get('parent_name') or 'Parent'},\n\n"
+        f"{name}{roll_txt} has submitted a hostel outpass application.\n\n"
+        f"Outpass ID: {leave['_id']}\n"
+        f"Requested Date: {req_dt}\n"
+        f"Destination: {leave['destination']}\n"
+        f"Reason: {leave['reason']}\n"
+        f"Leaves: {frm}\n"
+        f"Expected Return: {to}\n"
+        f"Application Status: {status_lbl}\n"
+        + (f"\nOpen this link and tap Approve or Reject (no login needed):\n{link}\n" if link else "")
+        + "\n- HostelNexa"
+    )
+    btn_html = (
+        f'<p style="text-align:center;margin:26px 0"><a href="{link}" style="background:#0e9f84;color:#fff;padding:14px 28px;border-radius:10px;text-decoration:none;font-weight:bold">Open request: Approve / Reject</a></p>'
+        f'<p style="color:#777;font-size:12px">No login needed. If the button does not work, open: {link}</p>'
+        if link else ""
+    )
+    body = (
+        f'<div style="font-family:Arial,sans-serif;max-width:500px;margin:auto;border:1px solid #dbeafe;border-radius:16px;overflow:hidden">'
+        f'<div style="background:#08479E;color:#fff;padding:18px"><h2 style="margin:0">Hostel Outpass Application</h2></div><div style="padding:18px">'
+        f'<p>Dear {e(leave.get("parent_name") or "Parent")},</p>'
+        f'<p><b>{e(name)}</b>{e(roll_txt)} has submitted a hostel outpass application.</p>'
+        f'<p><b>Outpass ID:</b> {e(leave["_id"])}<br>'
+        f'<b>Requested Date:</b> {e(req_dt)}<br>'
+        f'<b>Destination:</b> {e(leave["destination"])}<br>'
+        f'<b>Reason:</b> {e(leave["reason"])}<br>'
+        f'<b>Leaves:</b> {e(frm)}<br>'
+        f'<b>Expected Return:</b> {e(to)}<br>'
+        f'<b>Application Status:</b> {e(status_lbl)}</p>'
+        f'{btn_html}</div></div>'
+    )
     em = send_email(leave.get("parent_email"), subject, text, body, college_id=leave.get("college_id"))
-    sm = send_sms(leave.get("parent_phone"), f"HostelNexa: {name} requests hostel leave to {leave['destination']} ({frm} to {to}). Approve or reject: {link}")
+    sms_msg = f"HostelNexa: {name} applied for outpass to {leave['destination']} ({frm} to {to}). Status: {status_lbl}." + (f" Approve/Reject: {link}" if link else "")
+    sm = send_sms(leave.get("parent_phone"), sms_msg)
     leave["parent_notify"] = {"email": em, "sms": sm, "time": now_iso()}
-    print(f"[PARENT LINK] {name}: {link}")
+    print(f"[PARENT NOTIFY] {name} -> email={em}, link={link}")
     return em, sm
 
 
@@ -109,13 +164,16 @@ def start_leave_workflow(student, d, base_url=None):
         leave["parent_token"] = secrets.token_urlsafe(16)
         leave["parent_link"] = f"{public_base(base_url)}/parent.html?t={leave['parent_token']}"
         log(leave, "check_policy", "Parent approval required by hostel policy")
-        log(leave, "read_parent_contact", f"Parent contact (DB + student_profiles.csv): {pname} | {pemail} | {pphone}")
+        log(leave, "read_parent_contact", f"Parent contact: {pname} | {pemail} | {pphone}")
         em, sm = _notify_parent(leave)
         log(leave, "send_parent_request", f"Approval link -> email: {_st(em)}; SMS: {_st(sm)}. Student can also share it on WhatsApp")
         log(leave, "wait_for_parent", f"Paused until parent taps Approve/Reject. Auto-reminder after {s['reminder_minutes']} min")
     else:
         leave["status"] = "PENDING_WARDEN"
         log(leave, "check_policy", "Parent approval skipped (not required or no parent contact)")
+        if pemail:
+            em, _ = _notify_parent(leave)
+            log(leave, "notify_parent_email", f"Parent notified of outpass application -> email: {_st(em)}")
         _to_warden(leave)
     db.leaves.insert_one(leave)
     return leave
@@ -155,9 +213,13 @@ def parent_decision(leave, approve, note=""):
     save(leave)
 
 
-def remind_parent(leave, auto=False):
+def remind_parent(leave, auto=False, base_url=None):
     if leave["status"] != "PENDING_PARENT":
         raise ValueError("This request is not waiting for the parent")
+    if leave.get("parent_token"):
+        cur_link = leave.get("parent_link") or ""
+        if not cur_link or _is_stale_private_url(cur_link) or base_url:
+            leave["parent_link"] = f"{public_base(base_url)}/parent.html?t={leave['parent_token']}"
     cid = leave.get("college_id")
     em, sm = _notify_parent(leave, reminder=True); leave["reminder_sent"] = True
     log(leave, "send_reminder", f"{'Automatic' if auto else 'Manual'} reminder -> email: {_st(em)}; SMS: {_st(sm)}")
