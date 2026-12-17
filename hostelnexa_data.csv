@@ -1,0 +1,560 @@
+﻿collection,_id,college_id,college_code,college_name,role,name,email,student_id,password_hash,phone,gender,branch,year,dob,hostel,block,room,parent_name,parent_email,parent_phone,emergency_contact,status,created_at,acks,action,admin_id,agent_log,approved_by,assigned_to,audience,auto_approve_hours,blocks,body,breakfast,capacity,category,claimed,code,contact,content,created_by,date,day,decided_at,decided_by,destination,details,dinner,engine,exit_time,expires_at,from_dt,gate_used,grace_minutes,history,issued_at,issued_iso,kind,leave_id,location,lunch,max_days,meal,mess_meals,message,name_lower,old_time,parent_link,parent_note,parent_notify,parent_required,parent_responded_at,parent_status,parent_token,pass_code,priority,qr_identity,rating,read,reason,recorded_by,remarks,reminder_minutes,reminder_sent,requested_time,reset_expires,reset_token,resolved_by,response,return_time,revoked,revoked_at,roll,security,short_name,snacks,staff_type,student_name,subject,summary,text,time,title,to,to_dt,token,type,updated_by,user_id,venue,warden_name,warden_note,warden_status,_types
+qr_tokens,QRT-BF4C55,COL-1EA7E5,,,,,,U-9675E4,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,1797485970.0661988,,false,,,1797485910.0661988,2026-12-17T11:08:30,,,,,,,[],,,,,,,,,,,,,QRI-03F5C3A97C22,,,,,,,,,,,,,,true,2026-12-17T11:08:37,,,,,,,,,,,,,,HNQR1.EwxW9w4V5lmNCD6sY0GhoRoLAqDaIQGf,,,,,,,,"{""issued_at"": ""float"", ""expires_at"": ""float"", ""revoked"": ""bool"", ""gate_used"": ""bool"", ""mess_meals"": ""json""}"
+qr_tokens,QRT-A649B7,COL-1EA7E5,,,,,,U-9675E4,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,1797485977.3855743,,false,,,1797485917.3855743,2026-12-17T11:08:37,,,,,,,[],,,,,,,,,,,,,QRI-03F5C3A97C22,,,,,,,,,,,,,,false,,,,,,,,,,,,,,,HNQR1.oDJGrB0puIvSy3Zhywzs5JTkTfLuZf_n,,,,,,,,"{""issued_at"": ""float"", ""expires_at"": ""float"", ""revoked"": ""bool"", ""gate_used"": ""bool"", ""mess_meals"": ""json""}"
+leaves,LV-2C79FD,COL-DEFAULT,,,,,,U-DBC995,,,,,,,,Block B,204,Mr. Srinivas,samathareddy2332@gmail.com,8498947784,,PENDING_PARENT,2026-12-13T19:25:50,,,,"[{""time"": ""2026-12-13T19:25:50"", ""tool"": ""create_request"", ""detail"": ""Request LV-2C79FD stored for B. Samatha""}, {""time"": ""2026-12-13T19:25:50"", ""tool"": ""validate_rules"", ""detail"": ""Dates valid, no overlap, within 7 day limit""}, {""time"": ""2026-12-13T19:25:50"", ""tool"": ""check_policy"", ""detail"": ""Parent approval required by hostel policy""}, {""time"": ""2026-12-13T19:25:50"", ""tool"": ""read_parent_contact"", ""detail"": ""Registered parent: Mr. Srinivas | samathareddy2332@gmail.com | 8498947784""}, {""time"": ""2026-12-13T19:25:50"", ""tool"": ""send_parent_request"", ""detail"": ""Approval link sent to parent email. Student can also share it on WhatsApp""}, {""time"": ""2026-12-13T19:25:50"", ""tool"": ""wait_for_parent"", ""detail"": ""Workflow paused until the parent taps Approve or Reject""}]",,,,,,,,,,,,,,,,,,,Karimnagaar,,,,,,2026-12-13T19:25,,,,,,,,,,,,,,,,,,,,,PENDING,1uysoBMmuZzH3hzd9ZHytw,,,,,,Fever,,,,,,,,,,,,,23281A1222,,,,,B. Samatha,,,,,,,2026-12-15T09:30,,,,,,,,PENDING,"{""pass_code"": ""null"", ""exit_time"": ""null"", ""return_time"": ""null"", ""agent_log"": ""json""}"
+leaves,LV-003683,COL-DEFAULT,,,,,,U-B6A679,,,,,,,,Block B,106,Latha,samathareddy2332@gmail.com,8498947784,,APPROVED,2026-12-13T19:31:34,,,,"[{""time"": ""2026-12-13T19:31:34"", ""tool"": ""create_request"", ""detail"": ""Request LV-003683 stored for samatha banda""}, {""time"": ""2026-12-13T19:31:34"", ""tool"": ""validate_rules"", ""detail"": ""Dates valid, no overlap, within 7 day limit""}, {""time"": ""2026-12-13T19:31:34"", ""tool"": ""check_policy"", ""detail"": ""Parent approval required by hostel policy""}, {""time"": ""2026-12-13T19:31:34"", ""tool"": ""read_parent_contact"", ""detail"": ""Registered parent: Latha | samathareddy2332@gmail.com | 8498947784""}, {""time"": ""2026-12-13T19:31:34"", ""tool"": ""send_parent_request"", ""detail"": ""Approval link sent to parent email. Student can also share it on WhatsApp""}, {""time"": ""2026-12-13T19:31:34"", ""tool"": ""wait_for_parent"", ""detail"": ""Workflow paused until the parent taps Approve or Reject""}, {""time"": ""2026-12-13T19:31:56"", ""tool"": ""read_parent_response"", ""detail"": ""Latha approved via link.""}, {""time"": ""2026-12-13T19:31:56"", ""tool"": ""route_to_warden"", ""detail"": ""Request routed to warden for approval""}, {""time"": ""2026-12-13T19:33:39"", ""tool"": ""generate_pass"", ""detail"": ""Digital pass PASS-F14651 generated, visible to security""}]",Mr. Ramesh (Warden),,,,,,,,,,,,,,,,2026-12-13T19:33:39,,Karimnagaar,,,,,,2026-12-14T10:35,,,,,,,,,,,,,,,,,,,,2026-12-13T19:31:56,APPROVED,76NHJLDzGzVe0z1P8r-zlQ,PASS-F14651,,,,,holiday,,,,,,,,,,,,,,,,,,samatha banda,,,,,,,2026-12-15T21:33,,,,,,,,APPROVED,"{""roll"": ""empty"", ""exit_time"": ""null"", ""return_time"": ""null"", ""agent_log"": ""json"", ""parent_note"": ""empty"", ""warden_note"": ""empty""}"
+leaves,LV-55738C,COL-DEFAULT,,,,,,U-B8A83C,,,,,,,,Block C,201,Thirupathi Reddy,xxxxx@gmail.com,9949032789,,APPROVED,2026-12-14T10:59:04,,,,"[{""time"": ""2026-12-14T10:59:04"", ""tool"": ""create_request"", ""detail"": ""Request LV-55738C stored for Ankitha Nalla""}, {""time"": ""2026-12-14T10:59:04"", ""tool"": ""validate_rules"", ""detail"": ""Dates valid, no overlap, within 7 day limit""}, {""time"": ""2026-12-14T10:59:04"", ""tool"": ""check_policy"", ""detail"": ""Parent approval required by hostel policy""}, {""time"": ""2026-12-14T10:59:04"", ""tool"": ""read_parent_contact"", ""detail"": ""Registered parent: Thirupathi Reddy | xxxxx@gmail.com | 9949032789""}, {""time"": ""2026-12-14T10:59:04"", ""tool"": ""send_parent_request"", ""detail"": ""Approval link sent to parent email. Student can also share it on WhatsApp""}, {""time"": ""2026-12-14T10:59:04"", ""tool"": ""wait_for_parent"", ""detail"": ""Workflow paused until the parent taps Approve or Reject""}, {""time"": ""2026-12-14T10:59:37"", ""tool"": ""read_parent_response"", ""detail"": ""Thirupathi Reddy approved via link.""}, {""time"": ""2026-12-14T10:59:37"", ""tool"": ""route_to_warden"", ""detail"": ""Request routed to warden for approval""}, {""time"": ""2026-12-14T11:01:56"", ""tool"": ""generate_pass"", ""detail"": ""Digital pass PASS-77BFC1 generated, visible to security""}, {""time"": ""2026-12-15T10:22:05"", ""tool"": ""request_extension"", ""detail"": ""Extension to 2026-12-24T10:21 requested: fever""}, {""time"": ""2026-12-15T10:23:50"", ""tool"": ""update_return_time"", ""detail"": ""Return time updated to 2026-12-24T10:21 by Mr. Ramesh (Warden)""}]",Mr. Ramesh (Warden),,,,,,,,,,,,,,,,2026-12-14T11:01:56,,Home,,,,,,2026-12-15T11:00,,,,,,,,,,,,,,,,,,,,2026-12-14T10:59:37,APPROVED,EsqWBnye96zQ_f-TEg9MCQ,PASS-77BFC1,,,,,Fever,,,,,,,,,,,,,23281A1215,,,,,Ankitha Nalla,,,,,,,2026-12-24T10:21,,,,,,,,APPROVED,"{""exit_time"": ""null"", ""return_time"": ""null"", ""agent_log"": ""json"", ""parent_note"": ""empty"", ""warden_note"": ""empty""}"
+leaves,LV-4F6A6C,COL-DEFAULT,,,,,,U-9834D3,,,,,,,,block a,322,yellaiah,deuy6wt@gm,9440059195,,OUT,2026-12-14T12:11:21,,,,"[{""time"": ""2026-12-14T12:11:21"", ""tool"": ""create_request"", ""detail"": ""Request LV-4F6A6C stored for kiran""}, {""time"": ""2026-12-14T12:11:21"", ""tool"": ""validate_rules"", ""detail"": ""Dates valid, no overlap, within 7 day limit""}, {""time"": ""2026-12-14T12:11:21"", ""tool"": ""check_policy"", ""detail"": ""Parent approval required by hostel policy""}, {""time"": ""2026-12-14T12:11:21"", ""tool"": ""read_parent_contact"", ""detail"": ""Registered parent: yellaiah | deuy6wt@gm | 9440059195""}, {""time"": ""2026-12-14T12:11:21"", ""tool"": ""send_parent_request"", ""detail"": ""Approval link sent to parent email. Student can also share it on WhatsApp""}, {""time"": ""2026-12-14T12:11:21"", ""tool"": ""wait_for_parent"", ""detail"": ""Workflow paused until the parent taps Approve or Reject""}, {""time"": ""2026-12-14T12:12:54"", ""tool"": ""read_parent_response"", ""detail"": ""yellaiah approved via link.""}, {""time"": ""2026-12-14T12:12:54"", ""tool"": ""route_to_warden"", ""detail"": ""Request routed to warden for approval""}, {""time"": ""2026-12-14T12:22:42"", ""tool"": ""generate_pass"", ""detail"": ""Digital pass PASS-5CFB36 generated, visible to security""}, {""time"": ""2026-12-15T10:24:46"", ""tool"": ""gate_exit"", ""detail"": ""Exit marked by Mr. Ramesh (Warden) (early exit confirmed); monitoring return by 2026-12-19T14:30""}]",Mr. Ramesh (Warden),,,,,,,,,,,,,,,,2026-12-14T12:22:42,,karimnagar,,,,2026-12-15T10:24:46,,2026-12-16T12:09,,,,,,,,,,,,,,,,,,,,2026-12-14T12:12:54,APPROVED,aFbkyZNvYUmgCW9krGSDeg,PASS-5CFB36,,,,,marraige,,,,,,,,,,,,,23281A1209,,,,,kiran,,,,,,,2026-12-19T14:30,,,,,,,,APPROVED,"{""return_time"": ""null"", ""agent_log"": ""json"", ""parent_note"": ""empty"", ""warden_note"": ""empty""}"
+leaves,LV-433BCE,COL-DEFAULT,,,,,,U-B6A679,,,,,,,,Block B,106,Latha,samathareddy2332@gmail.com,8498947784,,PENDING_PARENT,2026-12-15T11:00:26,,,,"[{""time"": ""2026-12-15T11:00:26"", ""tool"": ""create_request"", ""detail"": ""Request LV-433BCE stored for samatha banda""}, {""time"": ""2026-12-15T11:00:26"", ""tool"": ""validate_rules"", ""detail"": ""Dates valid, no overlap, within 7 day limit""}, {""time"": ""2026-12-15T11:00:26"", ""tool"": ""check_policy"", ""detail"": ""Parent approval required by hostel policy""}, {""time"": ""2026-12-15T11:00:26"", ""tool"": ""read_parent_contact"", ""detail"": ""Profile parent: Latha | samathareddy2332@gmail.com | 8498947784""}, {""time"": ""2026-12-15T11:00:26"", ""tool"": ""send_parent_request"", ""detail"": ""Approval link -> email: not set up on server; SMS: not set up on server. Student can also share it on WhatsApp""}, {""time"": ""2026-12-15T11:00:26"", ""tool"": ""wait_for_parent"", ""detail"": ""Paused until parent taps Approve/Reject. Auto-reminder after 30 min""}]",,,,,,,,,,,,,,,,,,,Karimnagaar,,,,,,2026-12-17T11:00,,,,,,,,,,,,,,,,http://127.0.0.1:8000/parent.html?t=-ySNPNw6ulXNGKvWQdCsyg,,"{""email"": ""not_configured"", ""sms"": ""not_configured"", ""time"": ""2026-12-15T11:00:26""}",,,PENDING,-ySNPNw6ulXNGKvWQdCsyg,,,,,,xxxx,,,,,,,,,,,,,,,,,,samatha banda,,,,,,,2026-12-21T11:00,,,,,,,,PENDING,"{""roll"": ""empty"", ""pass_code"": ""null"", ""exit_time"": ""null"", ""return_time"": ""null"", ""agent_log"": ""json"", ""parent_notify"": ""json""}"
+leaves,LV-E7AE63,COL-DEFAULT,,,,,,U-8F65C0,,,,,,,,Block B,107,Latha,bandalathareddy24@gmail.com,8498947784,,PENDING_PARENT,2026-12-15T12:21:26,,,,"[{""time"": ""2026-12-15T12:21:26"", ""tool"": ""create_request"", ""detail"": ""Request LV-E7AE63 stored for samatha reddy""}, {""time"": ""2026-12-15T12:21:26"", ""tool"": ""validate_rules"", ""detail"": ""Dates valid, no overlap, within 7 day limit""}, {""time"": ""2026-12-15T12:21:26"", ""tool"": ""check_policy"", ""detail"": ""Parent approval required by hostel policy""}, {""time"": ""2026-12-15T12:21:26"", ""tool"": ""read_parent_contact"", ""detail"": ""Parent contact (DB + student_profiles.csv): Latha | bandalathareddy24@gmail.com | 8498947784""}, {""time"": ""2026-12-15T12:21:30"", ""tool"": ""send_parent_request"", ""detail"": ""Approval link -> email: sent; SMS: not set up on server. Student can also share it on WhatsApp""}, {""time"": ""2026-12-15T12:21:30"", ""tool"": ""wait_for_parent"", ""detail"": ""Paused until parent taps Approve/Reject. Auto-reminder after 30 min""}]",,,,,,,,,,,,,,,,,,,Home,,,,,,2026-12-15T14:00,,,,,,,,,,,,,,,,http://127.0.0.1:8000/parent.html?t=PxqcbsSDEYgxovUFsihQRw,,"{""email"": ""sent"", ""sms"": ""not_configured"", ""time"": ""2026-12-15T12:21:30""}",,,PENDING,PxqcbsSDEYgxovUFsihQRw,,,,,,Hospital,,,,,,,,,,,,,23281A1224,,,,,samatha reddy,,,,,,,2026-12-17T16:30,,,,,,,,PENDING,"{""pass_code"": ""null"", ""exit_time"": ""null"", ""return_time"": ""null"", ""agent_log"": ""json"", ""parent_notify"": ""json""}"
+leaves,LV-B09EBA,COL-DEFAULT,,,,,,U-8F65C0,,,,,,,,Block B,107,Latha,bandalathareddy24@gmail.com,8498947784,,OUT,2026-12-15T12:21:30,,,,"[{""time"": ""2026-12-15T12:21:30"", ""tool"": ""create_request"", ""detail"": ""Request LV-B09EBA stored for samatha reddy""}, {""time"": ""2026-12-15T12:21:30"", ""tool"": ""validate_rules"", ""detail"": ""Dates valid, no overlap, within 7 day limit""}, {""time"": ""2026-12-15T12:21:30"", ""tool"": ""check_policy"", ""detail"": ""Parent approval required by hostel policy""}, {""time"": ""2026-12-15T12:21:30"", ""tool"": ""read_parent_contact"", ""detail"": ""Parent contact (DB + student_profiles.csv): Latha | bandalathareddy24@gmail.com | 8498947784""}, {""time"": ""2026-12-15T12:21:35"", ""tool"": ""send_parent_request"", ""detail"": ""Approval link -> email: sent; SMS: not set up on server. Student can also share it on WhatsApp""}, {""time"": ""2026-12-15T12:21:35"", ""tool"": ""wait_for_parent"", ""detail"": ""Paused until parent taps Approve/Reject. Auto-reminder after 30 min""}, {""time"": ""2026-12-15T13:56:13"", ""tool"": ""send_reminder"", ""detail"": ""Manual reminder -> email: sent; SMS: not set up on server""}, {""time"": ""2026-12-15T13:57:29"", ""tool"": ""read_parent_response"", ""detail"": ""Latha approved via link.""}, {""time"": ""2026-12-15T13:57:29"", ""tool"": ""route_to_warden"", ""detail"": ""Request routed to warden for approval""}, {""time"": ""2026-12-15T13:58:24"", ""tool"": ""generate_pass"", ""detail"": ""Digital pass PASS-9FBA5D generated by Mr. Ramesh (Warden); ready at the gate register""}, {""time"": ""2026-12-15T13:58:41"", ""tool"": ""gate_exit"", ""detail"": ""Exit marked by Mr. Ramesh (Warden); monitoring return by 2026-12-17T16:30""}]",Mr. Ramesh (Warden),,,,,,,,,,,,,,,,2026-12-15T13:58:24,,Home,,,,2026-12-15T13:58:41,,2026-12-15T14:00,,,,,,,,,,,,,,,,http://127.0.0.1:8000/parent.html?t=vvJ460uBccc0c5gIgUWzrw,,"{""email"": ""sent"", ""sms"": ""not_configured"", ""time"": ""2026-12-15T13:56:13""}",,2026-12-15T13:57:29,APPROVED,vvJ460uBccc0c5gIgUWzrw,PASS-9FBA5D,,,,,Hospital,,,,true,,,,,,,,,23281A1224,,,,,samatha reddy,,,,,,,2026-12-17T16:30,,,,,,,,APPROVED,"{""return_time"": ""null"", ""agent_log"": ""json"", ""parent_notify"": ""json"", ""reminder_sent"": ""bool"", ""parent_note"": ""empty"", ""warden_note"": ""empty""}"
+leaves,LV-37E494,COL-1EA7E5,,,,,,U-D1A836,,,,,,,,Block B,106,Srinivas Reddy,bandalathareddy24@gmail.com,9912816789,,REJECTED,2026-12-15T22:31:50,,,,"[{""time"": ""2026-12-15T22:31:50"", ""tool"": ""create_request"", ""detail"": ""Request LV-37E494 stored for B. Samatha""}, {""time"": ""2026-12-15T22:31:50"", ""tool"": ""validate_rules"", ""detail"": ""Dates valid, no overlap, within 7 day limit""}, {""time"": ""2026-12-15T22:31:50"", ""tool"": ""check_policy"", ""detail"": ""Parent approval required by hostel policy""}, {""time"": ""2026-12-15T22:31:50"", ""tool"": ""read_parent_contact"", ""detail"": ""Parent contact (DB + student_profiles.csv): Srinivas Reddy | bandalathareddy24@gmail.com | 9912816789""}, {""time"": ""2026-12-15T22:31:56"", ""tool"": ""send_parent_request"", ""detail"": ""Approval link -> email: sent; SMS: not set up on server. Student can also share it on WhatsApp""}, {""time"": ""2026-12-15T22:31:56"", ""tool"": ""wait_for_parent"", ""detail"": ""Paused until parent taps Approve/Reject. Auto-reminder after 30 min""}, {""time"": ""2026-12-15T22:33:44"", ""tool"": ""read_parent_response"", ""detail"": ""Srinivas Reddy rejected via link.""}]",,,,,,,,,,,,,,,,,,,Home,,,,,,2026-12-16T23:00,,,,,,,,,,,,,,,,http://10.72.61.121:8000/parent.html?t=-r24QMP0U32dZyzMmM0O-A,,"{""email"": ""sent"", ""sms"": ""not_configured"", ""time"": ""2026-12-15T22:31:56""}",,2026-12-15T22:33:44,REJECTED,-r24QMP0U32dZyzMmM0O-A,,,,,,Personal work,,,,,,,,,,,,,23281A1222,,,,,B. Samatha,,,,,,,2026-12-17T20:00,,,,,,,,PENDING,"{""pass_code"": ""null"", ""exit_time"": ""null"", ""return_time"": ""null"", ""agent_log"": ""json"", ""parent_notify"": ""json"", ""parent_note"": ""empty""}"
+complaints,CP-8DB140,COL-DEFAULT,,,,,,U-B6A679,,,,,,,,Block B,106,,,,,In Progress,2026-12-13T19:32:41,,,,,,Maintenance Team,,,,,,,Electrical,,,,,,,,,,,,,Rules,,,,,,"[{""status"": ""Submitted"", ""time"": ""2026-12-13T19:32:41"", ""by"": ""samatha banda"", ""note"": ""Auto-classified as Electrical (Medium) and routed to Maintenance Team""}, {""status"": ""In Progress"", ""time"": ""2026-12-13T19:33:55"", ""by"": ""Mr. Ramesh (Warden)"", ""note"": ""Status updated""}]",,,,,Not specified,,,,,,,,,,,,,,,,Medium,,,,,,,,,,,,,,,,,,,,,,samatha banda,,sockets not working,sockets not working,,,,,,,,,,,,,"{""history"": ""json""}"
+complaints,CP-C06368,COL-DEFAULT,,,,,,U-B8A83C,,,,,,,,Block C,201,,,,,Submitted,2026-12-14T10:59:55,,,,,,Mess Committee,,,,,,,Mess/Food,,,,,,,,,,,,,Rules,,,,,,"[{""status"": ""Submitted"", ""time"": ""2026-12-14T10:59:55"", ""by"": ""Ankitha Nalla"", ""note"": ""Auto-classified as Mess/Food (Medium) and routed to Mess Committee""}]",,,,,Not specified,,,,,,,,,,,,,,,,Medium,,,,,,,,,,,,,,,,,,,,,,Ankitha Nalla,,Food not good,Food not good,,,,,,,,,,,,,"{""history"": ""json""}"
+email_log,E-B2DE3D,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,2026-12-13T19:25:50,,,,,,,,,,"B. Samatha (23281A1222) requests leave to Karimnagaar
+From 2026-12-13T19:25 to 2026-12-15T09:30
+Reason: Fever
+
+Tap to Approve or Reject (no login needed):
+http://localhost:8000/parent.html?t=1uysoBMmuZzH3hzd9ZHytw",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Leave approval needed for B. Samatha,,,,,samathareddy2332@gmail.com,,,,,,,,,,
+email_log,E-F18B2D,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,2026-12-13T19:31:34,,,,,,,,,,"samatha banda () requests leave to Karimnagaar
+From 2026-12-14T10:35 to 2026-12-15T21:33
+Reason: holiday
+
+Tap to Approve or Reject (no login needed):
+http://localhost:8000/parent.html?t=76NHJLDzGzVe0z1P8r-zlQ",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Leave approval needed for samatha banda,,,,,samathareddy2332@gmail.com,,,,,,,,,,
+email_log,E-48D12F,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,2026-12-14T10:59:04,,,,,,,,,,"Ankitha Nalla (23281A1215) requests leave to Home
+From 2026-12-15T11:00 to 2026-12-19T15:00
+Reason: Fever
+
+Tap to Approve or Reject (no login needed):
+http://localhost:8000/parent.html?t=EsqWBnye96zQ_f-TEg9MCQ",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Leave approval needed for Ankitha Nalla,,,,,xxxxx@gmail.com,,,,,,,,,,
+email_log,E-5281C4,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,2026-12-14T12:11:21,,,,,,,,,,"kiran (23281A1209) requests leave to karimnagar
+From 2026-12-16T12:09 to 2026-12-19T14:30
+Reason: marraige
+
+Tap to Approve or Reject (no login needed):
+http://localhost:8000/parent.html?t=aFbkyZNvYUmgCW9krGSDeg",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Leave approval needed for kiran,,,,,deuy6wt@gm,,,,,,,,,,
+email_log,E-4290CF,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,not_configured,2026-12-15T11:00:26,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Leave approval needed for samatha banda,,,,,samathareddy2332@gmail.com,,,,,,,,,,
+email_log,E-BCAFF1,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,sent,2026-12-15T12:21:30,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Leave approval needed for samatha reddy,,,,,bandalathareddy24@gmail.com,,,,,,,,,,
+email_log,E-2C1333,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,sent,2026-12-15T12:21:35,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Leave approval needed for samatha reddy,,,,,bandalathareddy24@gmail.com,,,,,,,,,,
+email_log,E-622ECC,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,sent,2026-12-15T13:56:12,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Reminder: Leave approval needed for samatha reddy,,,,,bandalathareddy24@gmail.com,,,,,,,,,,
+email_log,E-FE5F63,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,sent,2026-12-15T13:56:13,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Reminder: Leave approval needed for samatha reddy,,,,,bandalathareddy24@gmail.com,,,,,,,,,,
+email_log,E-2D5961,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,sent,2026-12-15T22:31:56,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Leave approval needed for B. Samatha,,,,,bandalathareddy24@gmail.com,,,,,,,,,,
+email_log,E-34C5FE,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,sent,2026-12-15T23:13:49,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,bandasamatha072@gmail.com,,,,,,,,,,"{""subject"": ""empty""}"
+email_log,E-7A79A9,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,sent,2026-12-15T23:13:52,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,bandasamatha072@gmail.com,,,,,,,,,,"{""subject"": ""empty""}"
+email_log,E-963402,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,sent,2026-12-16T14:10:47,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,about food,,,,,bandasamatha072@gmail.com,,,,,,,,,,
+email_log,E-EE4DD2,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,sent,2026-12-16T14:10:50,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,about food,,,,,bandasamatha072@gmail.com,,,,,,,,,,
+email_log,E-95B545,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,sent,2026-12-16T14:10:51,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,about food,,,,,samatha@gmail.com,,,,,,,,,,
+email_log,E-BD8B87,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,sent,2026-12-16T14:10:54,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,about food,,,,,samatha@gmail.com,,,,,,,,,,
+email_log,E-34289C,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,sent,2026-12-17T10:29:13,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Reset your HostelNexa password,,,,,bandasamatha07@gmail.com,,,,,,,,,,
+email_log,E-EB1D55,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,sent,2026-12-17T10:29:13,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Reset your HostelNexa password,,,,,bandasamatha07@gmail.com,,,,,,,,,,
+email_log,E-03C5C3,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,sent,2026-12-17T10:29:16,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Reset your HostelNexa password,,,,,bandasamatha07@gmail.com,,,,,,,,,,
+knowledge,K-3EC23C,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Breakfast 7:30-9:00 AM, Lunch 12:30-2:00 PM, Snacks 5:00-6:00 PM, Dinner 7:30-9:00 PM. Mess is closed 30 minutes after each slot ends.",,Mess timings,,,,,,,,,,,
+knowledge,K-8704C0,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Go to Leave / Outpass, fill destination, dates and reason. The AI agent sends a request to your parent, then the warden. After approval a digital pass is generated; show it to security at the gate.",,How to apply for leave outpass,,,,,,,,,,,
+knowledge,K-26363A,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Hostel gate closes at 9:00 PM on weekdays and 9:30 PM on weekends. Late entry needs prior approval from the warden through an extension request.,,Gate timings and curfew,,,,,,,,,,,
+knowledge,K-0C97B4,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Warden office: 9876500001. Security gate: 9876500002. Ambulance: 108. Police: 100. Use the SOS button in the app for instant alerts.,,Emergency contacts,,,,,,,,,,,
+knowledge,K-04F10A,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,No outside guests in rooms. Quiet hours 10:00 PM to 6:00 AM. Ragging is strictly prohibited. Electrical heaters and induction stoves are not allowed.,,Hostel rules,,,,,,,,,,,
+knowledge,K-D92351,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Raise a complaint under Complaints. It is classified automatically and tracked as Submitted, In Progress, then Resolved. Most issues are fixed within 48 hours.",,Complaint process,,,,,,,,,,,
+knowledge,K-BC3383,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Parents may visit on Sundays 10:00 AM to 5:00 PM with an entry at the security gate. Visitors are not allowed inside rooms.,,Visiting hours,,,,,,,,,,,
+knowledge,K-56B038,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Laundry service runs Monday, Wednesday and Friday. Wi-Fi is available 24x7 in all blocks; report issues under Complaints > Internet/Wi-Fi.",,Laundry and Wi-Fi,,,,,,,,,,,
+knowledge,K-AC7B2F,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"If you will be late, open your active pass and tap Request extension. The warden approves or rejects it and the new return time is visible to security.",,Extension of return time,,,,,,,,,,,
+knowledge,K-2B7FAE,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Mess staff mark attendance for every meal. You can see monthly attendance in Mess. Rate each meal daily; the warden reviews repeated issues.,,Mess attendance and feedback,,,,,,,,,,,
+knowledge,K-85BB1A,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"A leave cannot be longer than 7 days; for longer leave contact the warden. Parent approval is required first, then the warden approves. You cannot have overlapping leave requests. The warden can change these limits under Rules.",,Leave rules and limits,,,,,,,,,,,
+knowledge,K-8EA7E3,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Student applies (or types the leave in plain words to the AI) -> the agent sends the parent an email/SMS with an Approve/Reject link -> if the parent does not respond an automatic reminder is sent after 30 minutes -> the warden sees the parent response and an AI insight -> warden approves -> digital pass is generated -> warden marks Exit and Return at the gate register.,,Leave approval flow,,,,,,,,,,,
+knowledge,K-F088B9,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Parents do not need to log in. They open the link received by email or SMS on their phone and tap Approve or Reject. Parent name, phone and Gmail come from the student profile.",,Parent approval link,,,,,,,,,,,
+knowledge,K-BEAA91,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,After approval you get a digital pass with a pass code. Show it at the gate. The warden marks your exit and your return in the Gate Register. Use View / download pass on your current outpass.,,Digital pass and gate,,,,,,,,,,,
+knowledge,K-949FEE,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"If you are not back by your return time plus a 15 minute grace period, your leave is marked OVERDUE. The warden and your parent are alerted. Request an extension before the return time to avoid this. Repeated late returns can affect future approvals.",,Late return and overdue,,,,,,,,,,,
+knowledge,K-EC8F7B,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Phone numbers must be exactly 10 digits starting with 6, 7, 8 or 9; student and parent numbers must be different. Student and parent emails must be Gmail addresses (name@gmail.com). Password needs 8+ characters with uppercase, lowercase, a number and a special character.",,Sign-up rules,,,,,,,,,,,
+knowledge,K-6696DE,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Use the Emergency SOS page to send an instant alert to the warden. For medical emergencies also call the ambulance on 108. Warden office: 9876500001, security gate: 9876500002.",,Emergency SOS,,,,,,,,,,,
+knowledge,K-9663D8,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,The warden posts announcements and meetings under Announcements; you will also get a notification (bell icon). Acknowledge an announcement after reading it.,,Announcements,,,,,,,,,,,
+knowledge,K-2C9D3A,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"There are two logins: Student and Warden. Students apply for leave, raise complaints, rate mess meals, see the menu and ask the AI assistant. The warden approves leave, handles the gate register, complaints, mess, announcements and hostel information.",,Who can use HostelNexa,,,,,,,,,,,
+knowledge,K-D33A3E,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"The HostelNexa AI answers questions about the menu, timings, rules and your own leave, complaints and mess attendance. You can also type a leave request in normal words (for example: I want to go home tomorrow at 5 pm for a marriage) and the form is filled automatically. Complaints are auto-classified and sent to the right team.",,AI assistant features,,,,,,,,,,,
+knowledge,K-57AC69,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Plumbing, Electrical and Furniture go to the Maintenance Team; Mess/Food goes to the Mess Committee; Cleanliness goes to Housekeeping; Internet/Wi-Fi goes to IT Support; Security issues go to the Warden. Mark urgent issues clearly so they get High priority.",,Complaint categories and teams,,,,,,,,,,,
+knowledge,K-9AEFC6,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Mess serves breakfast, lunch, snacks and dinner every day with a different menu per weekday. Ask the AI for today's menu, or open Mess to see the menu and rate the meals.",,Weekly mess menu,,,,,,,,,,,
+knowledge,K-C83CF1,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Breakfast 7:30-9:00 AM, Lunch 12:30-2:00 PM, Snacks 5:00-6:00 PM, Dinner 7:30-9:00 PM. Mess is closed 30 minutes after each slot ends.",,Mess timings,,,,,,,,,,,
+knowledge,K-3D4B67,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Go to Leave / Outpass, fill destination, dates and reason. The AI agent sends a request to your parent, then the warden. After approval a digital pass is generated; show it to security at the gate.",,How to apply for leave outpass,,,,,,,,,,,
+knowledge,K-980209,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Hostel gate closes at 9:00 PM on weekdays and 9:30 PM on weekends. Late entry needs prior approval from the warden through an extension request.,,Gate timings and curfew,,,,,,,,,,,
+knowledge,K-16D62C,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Warden office: 9876500001. Security gate: 9876500002. Ambulance: 108. Police: 100. Use the SOS button in the app for instant alerts.,,Emergency contacts,,,,,,,,,,,
+knowledge,K-51498F,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,No outside guests in rooms. Quiet hours 10:00 PM to 6:00 AM. Ragging is strictly prohibited. Electrical heaters and induction stoves are not allowed.,,Hostel rules,,,,,,,,,,,
+knowledge,K-A82546,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Raise a complaint under Complaints. It is classified automatically and tracked as Submitted, In Progress, then Resolved. Most issues are fixed within 48 hours.",,Complaint process,,,,,,,,,,,
+knowledge,K-707023,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Parents may visit on Sundays 10:00 AM to 5:00 PM with an entry at the security gate. Visitors are not allowed inside rooms.,,Visiting hours,,,,,,,,,,,
+knowledge,K-E75B41,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Laundry service runs Monday, Wednesday and Friday. Wi-Fi is available 24x7 in all blocks; report issues under Complaints > Internet/Wi-Fi.",,Laundry and Wi-Fi,,,,,,,,,,,
+knowledge,K-5CE20A,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"If you will be late, open your active pass and tap Request extension. The warden approves or rejects it and the new return time is visible to security.",,Extension of return time,,,,,,,,,,,
+knowledge,K-9ABFD7,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Mess staff mark attendance for every meal. You can see monthly attendance in Mess. Rate each meal daily; the warden reviews repeated issues.,,Mess attendance and feedback,,,,,,,,,,,
+knowledge,K-A3F1A8,COL-DCC521,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Breakfast 7:30-9:00 AM, Lunch 12:30-2:00 PM, Snacks 5:00-6:00 PM, Dinner 7:30-9:00 PM. Mess is closed 30 minutes after each slot ends.",,Mess timings,,,,,,,,,,,
+knowledge,K-6621C5,COL-DCC521,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Go to Leave / Outpass, fill destination, dates and reason. The AI agent sends a request to your parent, then the warden. After approval a digital pass is generated; show it to security at the gate.",,How to apply for leave outpass,,,,,,,,,,,
+knowledge,K-93920A,COL-DCC521,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Hostel gate closes at 9:00 PM on weekdays and 9:30 PM on weekends. Late entry needs prior approval from the warden through an extension request.,,Gate timings and curfew,,,,,,,,,,,
+knowledge,K-58F62C,COL-DCC521,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Warden office: 9876500001. Security gate: 9876500002. Ambulance: 108. Police: 100. Use the SOS button in the app for instant alerts.,,Emergency contacts,,,,,,,,,,,
+knowledge,K-C3EDF3,COL-DCC521,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,No outside guests in rooms. Quiet hours 10:00 PM to 6:00 AM. Ragging is strictly prohibited. Electrical heaters and induction stoves are not allowed.,,Hostel rules,,,,,,,,,,,
+knowledge,K-865D3C,COL-DCC521,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Raise a complaint under Complaints. It is classified automatically and tracked as Submitted, In Progress, then Resolved. Most issues are fixed within 48 hours.",,Complaint process,,,,,,,,,,,
+knowledge,K-B65F98,COL-DCC521,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Parents may visit on Sundays 10:00 AM to 5:00 PM with an entry at the security gate. Visitors are not allowed inside rooms.,,Visiting hours,,,,,,,,,,,
+knowledge,K-DFDFC1,COL-DCC521,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Laundry service runs Monday, Wednesday and Friday. Wi-Fi is available 24x7 in all blocks; report issues under Complaints > Internet/Wi-Fi.",,Laundry and Wi-Fi,,,,,,,,,,,
+knowledge,K-10E352,COL-DCC521,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"If you will be late, open your active pass and tap Request extension. The warden approves or rejects it and the new return time is visible to security.",,Extension of return time,,,,,,,,,,,
+knowledge,K-D7C0A8,COL-DCC521,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Mess staff mark attendance for every meal. You can see monthly attendance in Mess. Rate each meal daily; the warden reviews repeated issues.,,Mess attendance and feedback,,,,,,,,,,,
+colleges,COL-DEFAULT,,,,,Kamala Institute of Technology and Science,info@kits.edu,,,,,,,,,,,,,,,,2026-12-15T22:16:12,,,U-97E858,,,,,,,,,,,,KITS26,9876500001,,,,,,,,,,,,,,,,,,,,,Karimnagar,,,,,,kamala institute of technology and science,,,,,,,,,,,,,,,,,,,,,,,,,,,,,KITS,,,,,,,,,,,,,,,,,,,
+colleges,COL-1EA7E5,,,,,kamala institute of technology & science,shanker@gmail.com,,,,,,,,,,,,,,,,2026-12-15T22:20:29,,,U-2E4019,,,,,,,,,,,,KITAWT9,9999999999,,,,,,,,,,,,,,,,,,,,,Huzurabad,,,,,,kamala institute of technology & science,,,,,,,,,,,,,,,,,,,,,,,,,,,,,KITS,,,,,,,,,,,,,,,,,,,
+colleges,COL-DCC521,,,,,vageshwari college,xxx@gmail.com,,,,,,,,,,,,,,,,2026-12-16T14:38:06,,,U-8CD42A,,,,,,,,,,,,VCF25V,7722334455,,,,,,,,,,,,,,,,,,,,,Karimnagar,,,,,,vageshwari college,,,,,,,,,,,,,,,,,,,,,,,,,,,,,VC,,,,,,,,,,,,,,,,,,,
+notifications,N-840304,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,2026-12-13T19:31:56,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,samatha banda -> Karimnagaar,,,,,,,,,,,,,,true,,,,,,,,,,,,,,,,,,,,,,,,Leave request,,,,approval,,U-FFD2E2,,,,,"{""read"": ""bool""}"
+notifications,N-498B2D,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,2026-12-13T19:31:56,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Your request is now with the warden,,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Parent approved,,,,success,,U-B6A679,,,,,"{""read"": ""bool""}"
+notifications,N-DECA59,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,2026-12-13T19:32:41,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Electrical: sockets not working,,,,,,,,,,,,,,true,,,,,,,,,,,,,,,,,,,,,,,,New complaint,,,,info,,U-FFD2E2,,,,,"{""read"": ""bool""}"
+notifications,N-94689B,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,2026-12-13T19:33:39,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Pass PASS-F14651 is ready to download,,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Outpass approved,,,,success,,U-B6A679,,,,,"{""read"": ""bool""}"
+notifications,N-4B1E59,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,2026-12-13T19:33:55,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,CP-8DB140: sockets not working,,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Complaint In Progress,,,,info,,U-B6A679,,,,,"{""read"": ""bool""}"
+notifications,N-E7C2EA,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,2026-12-14T10:59:37,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Ankitha Nalla -> Home,,,,,,,,,,,,,,true,,,,,,,,,,,,,,,,,,,,,,,,Leave request,,,,approval,,U-FFD2E2,,,,,"{""read"": ""bool""}"
+notifications,N-C4EE4D,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,2026-12-14T10:59:37,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Your request is now with the warden,,,,,,,,,,,,,,true,,,,,,,,,,,,,,,,,,,,,,,,Parent approved,,,,success,,U-B8A83C,,,,,"{""read"": ""bool""}"
+notifications,N-6059E1,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,2026-12-14T10:59:55,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Mess/Food: Food not good,,,,,,,,,,,,,,true,,,,,,,,,,,,,,,,,,,,,,,,New complaint,,,,info,,U-FFD2E2,,,,,"{""read"": ""bool""}"
+notifications,N-68883A,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,2026-12-14T11:00:50,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Ankitha Nalla - Block C 201. ,,,,,,,,,,,,,,true,,,,,,,,,,,,,,,,,,,,,,,,SOS: Harassment / Safety,,,,alert,,U-FFD2E2,,,,,"{""read"": ""bool""}"
+notifications,N-0A2D72,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,2026-12-14T11:01:56,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Pass PASS-77BFC1 is ready to download,,,,,,,,,,,,,,true,,,,,,,,,,,,,,,,,,,,,,,,Outpass approved,,,,success,,U-B8A83C,,,,,"{""read"": ""bool""}"
+notifications,N-6DF1FD,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,2026-12-14T12:12:54,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,kiran -> karimnagar,,,,,,,,,,,,,,true,,,,,,,,,,,,,,,,,,,,,,,,Leave request,,,,approval,,U-FFD2E2,,,,,"{""read"": ""bool""}"
+notifications,N-6AC955,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,2026-12-14T12:12:54,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Your request is now with the warden,,,,,,,,,,,,,,true,,,,,,,,,,,,,,,,,,,,,,,,Parent approved,,,,success,,U-9834D3,,,,,"{""read"": ""bool""}"
+notifications,N-238AE1,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,2026-12-14T12:22:42,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Pass PASS-5CFB36 is ready to download,,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Outpass approved,,,,success,,U-9834D3,,,,,"{""read"": ""bool""}"
+notifications,N-88D500,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,2026-12-15T10:22:05,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Ankitha Nalla wants to return by 2026-12-24T10:21,,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Extension request,,,,approval,,U-FFD2E2,,,,,"{""read"": ""bool""}"
+notifications,N-BE4CB6,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,2026-12-15T10:23:50,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Return time: 2026-12-24T10:21,,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Extension approved,,,,success,,U-B8A83C,,,,,"{""read"": ""bool""}"
+notifications,N-CD8F6D,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,2026-12-15T10:24:46,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,You have left the hostel,,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Exit recorded,,,,info,,U-9834D3,,,,,"{""read"": ""bool""}"
+notifications,N-890269,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,2026-12-15T13:56:12,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Request LV-B09EBA is still waiting for your parent,,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Reminder sent to parent,,,,info,,U-8F65C0,,,,,"{""read"": ""bool""}"
+notifications,N-164A1E,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,2026-12-15T13:56:13,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Request LV-B09EBA is still waiting for your parent,,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Reminder sent to parent,,,,info,,U-8F65C0,,,,,"{""read"": ""bool""}"
+notifications,N-75E7EF,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,2026-12-15T13:57:29,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,samatha reddy -> Home,,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Leave request,,,,approval,,U-FFD2E2,,,,,"{""read"": ""bool""}"
+notifications,N-AE4745,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,2026-12-15T13:57:29,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Your request is now with the warden,,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Parent approved,,,,success,,U-8F65C0,,,,,"{""read"": ""bool""}"
+notifications,N-FD0761,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,2026-12-15T13:58:24,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Pass PASS-9FBA5D is ready to download,,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Outpass approved,,,,success,,U-8F65C0,,,,,"{""read"": ""bool""}"
+notifications,N-DAFFBC,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,2026-12-15T13:58:41,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,You have left the hostel,,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Exit recorded,,,,info,,U-8F65C0,,,,,"{""read"": ""bool""}"
+notifications,N-EC43CA,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-15T22:33:44,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Request LV-37E494 was rejected by your parent,,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Parent rejected,,,,alert,,U-D1A836,,,,,"{""read"": ""bool""}"
+notifications,N-A49D74,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-15T23:13:44,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear students,
+
+Dear students,
+
+.
+
+please take note and cooperate.
+
+- hostel warden.
+
+Please take note and cooperate.
+
+-",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: ,,,,info,,U-D1A836,,,,,"{""read"": ""bool""}"
+notifications,N-FC23DC,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-15T23:13:47,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear students,
+
+Dear students,
+
+.
+
+please take note and cooperate.
+
+- hostel warden.
+
+Please take note and cooperate.
+
+-",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: ,,,,info,,U-D1A836,,,,,"{""read"": ""bool""}"
+notifications,N-DA56E6,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-15T23:13:49,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear students,
+
+Dear students,
+
+.
+
+please take note and cooperate.
+
+- hostel warden.
+
+Please take note and cooperate.
+
+-",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: ,,,,info,,U-CD162E,,,,,"{""read"": ""bool""}"
+notifications,N-8E75DC,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-15T23:13:49,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear students,
+
+Dear students,
+
+.
+
+please take note and cooperate.
+
+- hostel warden.
+
+Please take note and cooperate.
+
+-",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: ,,,,info,,U-B01120,,,,,"{""read"": ""bool""}"
+notifications,N-114772,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-15T23:13:49,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear students,
+
+Dear students,
+
+.
+
+please take note and cooperate.
+
+- hostel warden.
+
+Please take note and cooperate.
+
+-",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: ,,,,info,,U-61C130,,,,,"{""read"": ""bool""}"
+notifications,N-14CE67,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-15T23:13:49,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear students,
+
+Dear students,
+
+.
+
+please take note and cooperate.
+
+- hostel warden.
+
+Please take note and cooperate.
+
+-",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: ,,,,info,,U-5177F3,,,,,"{""read"": ""bool""}"
+notifications,N-E4698E,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-15T23:13:49,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear students,
+
+Dear students,
+
+.
+
+please take note and cooperate.
+
+- hostel warden.
+
+Please take note and cooperate.
+
+-",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: ,,,,info,,U-EF9F7E,,,,,"{""read"": ""bool""}"
+notifications,N-8FEE0B,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-15T23:13:49,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear students,
+
+Dear students,
+
+.
+
+please take note and cooperate.
+
+- hostel warden.
+
+Please take note and cooperate.
+
+-",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: ,,,,info,,U-AD9735,,,,,"{""read"": ""bool""}"
+notifications,N-7DFB1D,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-15T23:13:49,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear students,
+
+Dear students,
+
+.
+
+please take note and cooperate.
+
+- hostel warden.
+
+Please take note and cooperate.
+
+-",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: ,,,,info,,U-2F5CC1,,,,,"{""read"": ""bool""}"
+notifications,N-DB774F,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-15T23:13:49,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear students,
+
+Dear students,
+
+.
+
+please take note and cooperate.
+
+- hostel warden.
+
+Please take note and cooperate.
+
+-",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: ,,,,info,,U-B0E931,,,,,"{""read"": ""bool""}"
+notifications,N-0D5FBE,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-15T23:13:49,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear students,
+
+Dear students,
+
+.
+
+please take note and cooperate.
+
+- hostel warden.
+
+Please take note and cooperate.
+
+-",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: ,,,,info,,U-5B0A2E,,,,,"{""read"": ""bool""}"
+notifications,N-3BE497,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-15T23:13:52,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear students,
+
+Dear students,
+
+.
+
+please take note and cooperate.
+
+- hostel warden.
+
+Please take note and cooperate.
+
+-",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: ,,,,info,,U-CD162E,,,,,"{""read"": ""bool""}"
+notifications,N-7A1404,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-15T23:13:52,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear students,
+
+Dear students,
+
+.
+
+please take note and cooperate.
+
+- hostel warden.
+
+Please take note and cooperate.
+
+-",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: ,,,,info,,U-B01120,,,,,"{""read"": ""bool""}"
+notifications,N-52AFE1,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-15T23:13:52,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear students,
+
+Dear students,
+
+.
+
+please take note and cooperate.
+
+- hostel warden.
+
+Please take note and cooperate.
+
+-",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: ,,,,info,,U-61C130,,,,,"{""read"": ""bool""}"
+notifications,N-FFC004,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-15T23:13:52,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear students,
+
+Dear students,
+
+.
+
+please take note and cooperate.
+
+- hostel warden.
+
+Please take note and cooperate.
+
+-",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: ,,,,info,,U-5177F3,,,,,"{""read"": ""bool""}"
+notifications,N-DBB1B4,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-15T23:13:52,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear students,
+
+Dear students,
+
+.
+
+please take note and cooperate.
+
+- hostel warden.
+
+Please take note and cooperate.
+
+-",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: ,,,,info,,U-EF9F7E,,,,,"{""read"": ""bool""}"
+notifications,N-BF5DB2,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-15T23:13:52,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear students,
+
+Dear students,
+
+.
+
+please take note and cooperate.
+
+- hostel warden.
+
+Please take note and cooperate.
+
+-",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: ,,,,info,,U-AD9735,,,,,"{""read"": ""bool""}"
+notifications,N-7E39B8,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-15T23:13:52,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear students,
+
+Dear students,
+
+.
+
+please take note and cooperate.
+
+- hostel warden.
+
+Please take note and cooperate.
+
+-",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: ,,,,info,,U-2F5CC1,,,,,"{""read"": ""bool""}"
+notifications,N-FEE1DA,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-15T23:13:52,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear students,
+
+Dear students,
+
+.
+
+please take note and cooperate.
+
+- hostel warden.
+
+Please take note and cooperate.
+
+-",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: ,,,,info,,U-B0E931,,,,,"{""read"": ""bool""}"
+notifications,N-DEA92D,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-15T23:13:53,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear students,
+
+Dear students,
+
+.
+
+please take note and cooperate.
+
+- hostel warden.
+
+Please take note and cooperate.
+
+-",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: ,,,,info,,U-5B0A2E,,,,,"{""read"": ""bool""}"
+notifications,N-55B0B8,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-16T14:10:42,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear Students,
+
+This is to inform all students that coming late to the mess to about food and timimgs.
+
+Date: 2026-12-17",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: about food,,,,info,,U-D1A836,,,,,"{""read"": ""bool""}"
+notifications,N-85007F,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-16T14:10:45,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear Students,
+
+This is to inform all students that coming late to the mess to about food and timimgs.
+
+Date: 2026-12-17",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: about food,,,,info,,U-D1A836,,,,,"{""read"": ""bool""}"
+notifications,N-56741B,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-16T14:10:47,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear Students,
+
+This is to inform all students that coming late to the mess to about food and timimgs.
+
+Date: 2026-12-17",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: about food,,,,info,,U-CD162E,,,,,"{""read"": ""bool""}"
+notifications,N-BAFBCE,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-16T14:10:47,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear Students,
+
+This is to inform all students that coming late to the mess to about food and timimgs.
+
+Date: 2026-12-17",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: about food,,,,info,,U-B01120,,,,,"{""read"": ""bool""}"
+notifications,N-4BD118,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-16T14:10:47,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear Students,
+
+This is to inform all students that coming late to the mess to about food and timimgs.
+
+Date: 2026-12-17",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: about food,,,,info,,U-61C130,,,,,"{""read"": ""bool""}"
+notifications,N-CDA722,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-16T14:10:47,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear Students,
+
+This is to inform all students that coming late to the mess to about food and timimgs.
+
+Date: 2026-12-17",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: about food,,,,info,,U-5177F3,,,,,"{""read"": ""bool""}"
+notifications,N-BBA7FA,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-16T14:10:47,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear Students,
+
+This is to inform all students that coming late to the mess to about food and timimgs.
+
+Date: 2026-12-17",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: about food,,,,info,,U-EF9F7E,,,,,"{""read"": ""bool""}"
+notifications,N-3530C0,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-16T14:10:47,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear Students,
+
+This is to inform all students that coming late to the mess to about food and timimgs.
+
+Date: 2026-12-17",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: about food,,,,info,,U-AD9735,,,,,"{""read"": ""bool""}"
+notifications,N-4934EB,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-16T14:10:47,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear Students,
+
+This is to inform all students that coming late to the mess to about food and timimgs.
+
+Date: 2026-12-17",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: about food,,,,info,,U-2F5CC1,,,,,"{""read"": ""bool""}"
+notifications,N-22D78F,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-16T14:10:47,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear Students,
+
+This is to inform all students that coming late to the mess to about food and timimgs.
+
+Date: 2026-12-17",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: about food,,,,info,,U-B0E931,,,,,"{""read"": ""bool""}"
+notifications,N-E74B2E,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-16T14:10:47,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear Students,
+
+This is to inform all students that coming late to the mess to about food and timimgs.
+
+Date: 2026-12-17",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: about food,,,,info,,U-5B0A2E,,,,,"{""read"": ""bool""}"
+notifications,N-6ED4D2,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-16T14:10:47,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear Students,
+
+This is to inform all students that coming late to the mess to about food and timimgs.
+
+Date: 2026-12-17",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: about food,,,,info,,U-1C065D,,,,,"{""read"": ""bool""}"
+notifications,N-2364AD,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-16T14:10:50,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear Students,
+
+This is to inform all students that coming late to the mess to about food and timimgs.
+
+Date: 2026-12-17",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: about food,,,,info,,U-CD162E,,,,,"{""read"": ""bool""}"
+notifications,N-9BAD18,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-16T14:10:50,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear Students,
+
+This is to inform all students that coming late to the mess to about food and timimgs.
+
+Date: 2026-12-17",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: about food,,,,info,,U-B01120,,,,,"{""read"": ""bool""}"
+notifications,N-3CEAA7,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-16T14:10:50,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear Students,
+
+This is to inform all students that coming late to the mess to about food and timimgs.
+
+Date: 2026-12-17",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: about food,,,,info,,U-61C130,,,,,"{""read"": ""bool""}"
+notifications,N-39FD51,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-16T14:10:50,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear Students,
+
+This is to inform all students that coming late to the mess to about food and timimgs.
+
+Date: 2026-12-17",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: about food,,,,info,,U-5177F3,,,,,"{""read"": ""bool""}"
+notifications,N-11EE87,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-16T14:10:50,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear Students,
+
+This is to inform all students that coming late to the mess to about food and timimgs.
+
+Date: 2026-12-17",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: about food,,,,info,,U-EF9F7E,,,,,"{""read"": ""bool""}"
+notifications,N-A4C0E3,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-16T14:10:50,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear Students,
+
+This is to inform all students that coming late to the mess to about food and timimgs.
+
+Date: 2026-12-17",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: about food,,,,info,,U-AD9735,,,,,"{""read"": ""bool""}"
+notifications,N-9F5B7A,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-16T14:10:50,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear Students,
+
+This is to inform all students that coming late to the mess to about food and timimgs.
+
+Date: 2026-12-17",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: about food,,,,info,,U-2F5CC1,,,,,"{""read"": ""bool""}"
+notifications,N-C383CD,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-16T14:10:50,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear Students,
+
+This is to inform all students that coming late to the mess to about food and timimgs.
+
+Date: 2026-12-17",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: about food,,,,info,,U-B0E931,,,,,"{""read"": ""bool""}"
+notifications,N-43B0AD,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-16T14:10:50,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear Students,
+
+This is to inform all students that coming late to the mess to about food and timimgs.
+
+Date: 2026-12-17",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: about food,,,,info,,U-5B0A2E,,,,,"{""read"": ""bool""}"
+notifications,N-115AF4,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-16T14:10:50,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dear Students,
+
+This is to inform all students that coming late to the mess to about food and timimgs.
+
+Date: 2026-12-17",,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,Notice: about food,,,,info,,U-1C065D,,,,,"{""read"": ""bool""}"
+hostels,H-7BF78E,COL-1EA7E5,,,,VSR Degree Girls hostel,,,,,,,,,,,,,,,,,2026-12-15T23:05:52,,,,,,,,,Block D,,,54,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Girls,,,,Gauri,,,"{""capacity"": ""int""}"
+feedback,F-535941,COL-DEFAULT,,,,,,U-B6A679,,,,,,,,,,,,,,,2026-12-13T19:32:59,,,,,,,,,,,,,,,,,,,2026-12-13,,,,,,,,,,,,,,,,,,,,,breakfast,,,,,,,,,,,,,,,4,,,,not  nice,,,,,,,,,,,,,,,,samatha banda,,,,,,,,,,,,,,,,"{""rating"": ""int"", ""response"": ""empty""}"
+sos,SOS-2B75DA,COL-DEFAULT,,,,,,U-B8A83C,,7893228893,,,,,,Block C,201,,,,,Resolved,2026-12-14T11:00:50,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Mr. Ramesh (Warden),,,,,23281A1215,,,,,Ankitha Nalla,,,,,,,,,Harassment / Safety,,,,,,,"{""details"": ""empty""}"
+settings,main_COL-DEFAULT,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,0,,,,,,,,,,,,,,,,,,,,,,,15,,,,,,,,7,,,,,,,,,true,,,,,,,,,,,,30,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"{""parent_required"": ""bool"", ""grace_minutes"": ""int"", ""max_days"": ""int"", ""reminder_minutes"": ""int"", ""auto_approve_hours"": ""int""}"
+settings,main_COL-1EA7E5,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,,,,,,,,,0,,,,,,,,,,,,,,,,,,,,,,,15,,,,,,,,7,,,,,,,,,true,,,,,,,,,,,,30,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"{""parent_required"": ""bool"", ""grace_minutes"": ""int"", ""max_days"": ""int"", ""reminder_minutes"": ""int"", ""auto_approve_hours"": ""int""}"
+settings,main_COL-DCC521,COL-DCC521,,,,,,,,,,,,,,,,,,,,,,,,,,,,,0,,,,,,,,,,,,,,,,,,,,,,,15,,,,,,,,7,,,,,,,,,true,,,,,,,,,,,,30,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"{""parent_required"": ""bool"", ""grace_minutes"": ""int"", ""max_days"": ""int"", ""reminder_minutes"": ""int"", ""auto_approve_hours"": ""int""}"
+gate_logs,G-46FE56,COL-DEFAULT,,,,,,U-9834D3,,,,,,,,,,,,,,,,,EXIT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,LV-4F6A6C,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,23281A1209,Mr. Ramesh (Warden),,,,kiran,,,,2026-12-15T10:24:46,,,,,,,,,,,,
+gate_logs,G-B100F8,COL-DEFAULT,,,,,,U-8F65C0,,,,,,,,,,,,,,,,,EXIT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,LV-B09EBA,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,23281A1224,Mr. Ramesh (Warden),,,,samatha reddy,,,,2026-12-15T13:58:41,,,,,,,,,,,,
+users,U-FFD2E2,COL-DEFAULT,KITS26,Kamala Institute of Technology and Science,warden,Mr. Ramesh (Warden),warden@hostel.com,,f40e58b134f0fbee$4cb13e5a6f029fdfa5edb356c2baa9ebe1e541ab9ecb251f57661fe3363bd927,9876500001,,,,,,,,,,,,,2026-12-13T19:22:45,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+users,U-DBC995,COL-DEFAULT,KITS26,Kamala Institute of Technology and Science,student,B. Samatha,student@hostel.com,23281A1222,f40e58b134f0fbee$4cb13e5a6f029fdfa5edb356c2baa9ebe1e541ab9ecb251f57661fe3363bd927,9876522222,,,,,,Block B,204,Mr. Srinivas,samathareddy2332@gmail.com,8498947784,,,2026-12-13T19:22:45,,,,,,,,,,,,,,true,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"{""emergency_contact"": ""empty"", ""claimed"": ""bool""}"
+users,U-054170,COL-DEFAULT,KITS26,Kamala Institute of Technology and Science,student,K. Manoj,manoj@hostel.com,23281A1207,f40e58b134f0fbee$4cb13e5a6f029fdfa5edb356c2baa9ebe1e541ab9ecb251f57661fe3363bd927,9876533333,,,,,,Block A,112,Mr. Kumar,manoj.parent@example.com,9876511112,,,2026-12-13T19:22:45,,,,,,,,,,,,,,true,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"{""claimed"": ""bool""}"
+users,U-77B5D6,COL-DEFAULT,KITS26,Kamala Institute of Technology and Science,student,N. Ankitha,ankitha@hostel.com,23281A1216,f40e58b134f0fbee$4cb13e5a6f029fdfa5edb356c2baa9ebe1e541ab9ecb251f57661fe3363bd927,9876544444,,,,,,Block B,210,Mrs. Lakshmi,ankitha.parent@example.com,9876511113,,,2026-12-13T19:22:45,,,,,,,,,,,,,,true,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"{""claimed"": ""bool""}"
+users,U-B6A679,COL-DEFAULT,KITS26,Kamala Institute of Technology and Science,student,samatha banda,bandasamatha07@gmail.com,,9a7a272eeeb5581f$f03125774e4a080d9b0b06bb670d6179690e74330ae9fd94a45671744c3ef870,9912816787,,,,,,Block B,106,Latha,samathareddy2332@gmail.com,8498947784,,,2026-12-13T19:30:48,,,,,,,,,,,,,,true,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,2026-12-17T10:59:11,EFBkpDz-O5ymwgmT_HSbLQjdEd35EA-S,,,,,,,,,,,,,,,,,,,,,,,,,,,"{""student_id"": ""empty"", ""emergency_contact"": ""empty"", ""claimed"": ""bool""}"
+users,U-B8A83C,COL-DEFAULT,KITS26,Kamala Institute of Technology and Science,student,Ankitha Nalla,nallaankithareddy120@gmail.com,23281A1215,768a7c12488d44bc$5789a3c89383dd44b226c6be2950daff10ade20819a4f7885edea45bc6223a9f,7893228893,,,,,,Block C,201,Thirupathi Reddy,xxxxx@gmail.com,9949032789,,,2026-12-14T10:58:03,,,,,,,,,,,,,,true,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"{""claimed"": ""bool""}"
+users,U-9834D3,COL-DEFAULT,KITS26,Kamala Institute of Technology and Science,student,kiran,kirangoudnerella@gmail.com,23281A1209,ed75c956f1da5946$3be3660ad0a42706ec18ff024fac4343f47c47868d86e6d42e4c9081fb94c1d6,8688474436,,,,,,block a,322,yellaiah,deuy6wt@gm,9440059195,,,2026-12-14T12:08:22,,,,,,,,,,,,,,true,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"{""claimed"": ""bool""}"
+users,U-8F65C0,COL-DEFAULT,KITS26,Kamala Institute of Technology and Science,student,samatha reddy,bandasony212@gmail.com,23281A1224,d47d88816d0eb478$610406490957fa76b6431b9c15fdfebb2c83c96b7452e2b6f64c1ccfa66f7dfb,9912816787,,,,,,Block B,107,Latha,bandalathareddy24@gmail.com,8498947784,,,2026-12-15T11:46:47,,,,,,,,,,,,,,true,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"{""claimed"": ""bool""}"
+users,U-97E858,COL-DEFAULT,KITS26,Kamala Institute of Technology and Science,admin,College Admin (KITS),admin@hostel.com,,27fd4f2397cffa90$206929a28cd6f28a250fc0d9eb2311a9ff48ba16b791d132fa4c992188f1b3d8,9876500000,,,,,,,,,,,,,2026-12-15T22:16:12,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+users,U-2E4019,COL-1EA7E5,KITAWT9,kamala institute of technology & science,admin,Shanker,shanker@gmail.com,,e1f915ea3044181a$003dfb9c13f143b1b2b1a5ed7b8ff19c11abedad286211624ce57d270264b017,9999999999,,,,,,,,,,,,,2026-12-15T22:20:29,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+users,U-A125E3,COL-1EA7E5,KITAWT9,kamala institute of technology & science,warden,Ramesh,warden@gmail.com,,22baf5bae776d7fc$6193ff7cbd99dd53bfc416a98e178089d989affd0fdf7b2eea9a7c868636b80b,9900990099,,,,,,,,,,,,,2026-12-15T22:25:59,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Warden,,,,,,,,,,,,,,,,,
+users,U-D1A836,COL-1EA7E5,KITAWT9,kamala institute of technology & science,student,B. Samatha,bandasamatha072@gmail.com,23281A1222,2a843de0baf17781$bf1673b65ab8d61b739bc4e18297cfec63d7125727246aa14de1e66ffc4ee755,9912816787,Female,IT,4,2005-11-07,Girls Hostel,Block B,106,Srinivas Reddy,bandalathareddy24@gmail.com,9912816789,,,2026-12-15T22:28:31,,,,,,,,,,,,,,true,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"{""claimed"": ""bool""}"
+users,U-86F06D,COL-1EA7E5,KITAWT9,kamala institute of technology & science,warden,santhosh,watchman@gmail.com,,3ef797104b643a82$b2f1d3b7642ffc82a12eb91c518c69838c9a4d4fe8d1ffe97ebff39c836aca0d,8888888888,,,,,,,,,,,,,2026-12-15T22:51:56,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Watchman,,,,,,,,,,,,,,,,,
+users,U-0B0999,COL-1EA7E5,KITAWT9,kamala institute of technology & science,warden,uma,mess@gmail.com,,8fa40824d9b558d9$869144862bc00d8f75fa03da8b8c6040a3a31eb59e02a7b661e7401f1974a808,7777777777,,,,,,,,,,,,,2026-12-15T22:53:03,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Mess Incharge,,,,,,,,,,,,,,,,,
+users,U-1A17A6,COL-1EA7E5,KITAWT9,kamala institute of technology & science,warden,rajesh,watch@gmail.com,,1232a20634d797ae$def77a38c89ece423f10b837dbf985493210a2aadb0ee996f258dfe8aecee523,6666666666,,,,,,,,,,,,,2026-12-15T22:57:23,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Watchman,,,,,,,,,,,,,,,,,
+users,U-CD162E,COL-1EA7E5,KITAWT9,kamala institute of technology & science,student,Keerthi Sharma,23281a1223.kitawt9@student.hostelnexa.local,23281A1223,,9000000002,Female,IT,4,2004-07-22,Girls Hostel,B,107,Suresh Sharma,suresh.sharma@example.com,9000000102,,,2026-12-15T23:02:39,,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"{""password_hash"": ""empty"", ""claimed"": ""bool""}"
+users,U-B01120,COL-1EA7E5,KITAWT9,kamala institute of technology & science,student,Mounika Rao,23281a1224.kitawt9@student.hostelnexa.local,23281A1224,,9000000003,Female,ECE,3,2005-01-09,Girls Hostel,C,209,Prakash Rao,prakash.rao@example.com,9000000103,,,2026-12-15T23:02:39,,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"{""password_hash"": ""empty"", ""claimed"": ""bool""}"
+users,U-61C130,COL-1EA7E5,KITAWT9,kamala institute of technology & science,student,Divya Kumar,23281a1225.kitawt9@student.hostelnexa.local,23281A1225,,9000000004,Female,EEE,3,2005-05-18,Girls Hostel,A,208,Mahesh Kumar,mahesh.kumar@example.com,9000000104,,,2026-12-15T23:02:39,,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"{""password_hash"": ""empty"", ""claimed"": ""bool""}"
+users,U-5177F3,COL-1EA7E5,KITAWT9,kamala institute of technology & science,student,Sravani Patel,23281a1226.kitawt9@student.hostelnexa.local,23281A1226,,9000000005,Female,CSE,2,2006-02-11,Girls Hostel,B,305,Rajesh Patel,rajesh.patel@example.com,9000000105,,,2026-12-15T23:02:39,,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"{""password_hash"": ""empty"", ""claimed"": ""bool""}"
+users,U-EF9F7E,COL-1EA7E5,KITAWT9,kamala institute of technology & science,student,Arjun Reddy,23281a1227.kitawt9@student.hostelnexa.local,23281A1227,,9000000006,Male,IT,4,2004-04-27,Boys Hostel,A,106,Naveen Reddy,naveen.reddy@example.com,9000000106,,,2026-12-15T23:02:39,,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"{""password_hash"": ""empty"", ""claimed"": ""bool""}"
+users,U-AD9735,COL-1EA7E5,KITAWT9,kamala institute of technology & science,student,Karthik Varma,23281a1228.kitawt9@student.hostelnexa.local,23281A1228,,9000000007,Male,CSE,4,2004-09-13,Boys Hostel,B,107,Srikanth Varma,srikanth.varma@example.com,9000000107,,,2026-12-15T23:02:39,,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"{""password_hash"": ""empty"", ""claimed"": ""bool""}"
+users,U-2F5CC1,COL-1EA7E5,KITAWT9,kamala institute of technology & science,student,Rahul Naidu,23281a1229.kitawt9@student.hostelnexa.local,23281A1229,,9000000008,Male,ECE,3,2005-06-04,Boys Hostel,C,209,Venkat Naidu,venkat.naidu@example.com,9000000108,,,2026-12-15T23:02:39,,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"{""password_hash"": ""empty"", ""claimed"": ""bool""}"
+users,U-B0E931,COL-1EA7E5,KITAWT9,kamala institute of technology & science,student,Sai Teja,23281a1230.kitawt9@student.hostelnexa.local,23281A1230,,9000000009,Male,MECH,2,2006-01-30,Boys Hostel,A,208,Ravi Teja,ravi.teja@example.com,9000000109,,,2026-12-15T23:02:39,,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"{""password_hash"": ""empty"", ""claimed"": ""bool""}"
+users,U-5B0A2E,COL-1EA7E5,KITAWT9,kamala institute of technology & science,student,Vamshi Krishna,23281a1231.kitawt9@student.hostelnexa.local,23281A1231,,9000000010,Male,CIVIL,2,2006-08-19,Boys Hostel,B,305,Anil Krishna,anil.krishna@example.com,9000000110,,,2026-12-15T23:02:39,,,,,,,,,,,,,,false,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"{""password_hash"": ""empty"", ""claimed"": ""bool""}"
+users,U-1C065D,COL-1EA7E5,KITAWT9,kamala institute of technology & science,student,sam,samatha@gmail.com,23281A1299,66b788f4eee6a0f4$346363a30aba92aedfc142b6a6978cacf3e6f179e70fbdc66ec1cf0dbcfe8b5e,7777777777,Female,IT,3,2002-10-08,,,,Srinivas Reddy,reddy@gmail.com,9999999999,,,2026-12-16T10:40:28,,,,,,,,,,,,,,true,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"{""claimed"": ""bool"", ""hostel"": ""empty"", ""block"": ""empty"", ""room"": ""empty""}"
+users,U-8CD42A,COL-DCC521,VCF25V,vageshwari college,admin,manoj,manoj@gmail.com,,7856626ba7df0cdc$7dd8c64b610dc22dd9f3b773a874335580bcb7e3d8513018ca8146930c0bee53,7722334455,,,,,,,,,,,,,2026-12-16T14:38:06,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+users,U-9675E4,COL-1EA7E5,KITAWT9,kamala institute of technology & science,student,Nalla Ankitha,nallaankithareddy12@gmail.com,23281A1216,dd51bc593167febb$2245a0fd3360725d054e2a6b8dd3cf82a3320e88b8cc582d4e20636e70178da2,7893228893,Female,IT,4,2005-10-30,Girls Hostel,Block B,106,Thirupathi,bandasamatha07@gmail.com,9988776655,,,2026-12-17T10:33:56,,,,,,,,,,,,,,true,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,QRI-03F5C3A97C22,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"{""claimed"": ""bool""}"
+extensions,EX-CDED7A,COL-DEFAULT,,,,,,U-B8A83C,,,,,,,,,,,,,,APPROVED,2026-12-15T10:22:05,,,,,,,,,,,,,,,,,,,,,,Mr. Ramesh (Warden),,,,,,,,,,,,,,LV-55738C,,,,,,,,2026-12-19T15:00,,,,,,,,,,,,,fever,,,,,2026-12-24T10:21,,,,,,,,,,,,,Ankitha Nalla,,,,,,,,,,,,,,,,
+announcements,A-1FD864,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,2026-12-13T19:22:45,"[""samatha banda"", ""Ankitha Nalla""]",,,,,,all,,,,,,,,,,Monthly meeting to discuss mess and maintenance. Attendance is encouraged.,Warden,,,,,,,,,,,,,,,,,meeting,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,6:30 PM,Hostel Residents Meeting,,,,,,,Common Hall,,,,"{""date"": ""empty"", ""acks"": ""json""}"
+announcements,A-0EA76C,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-15T22:20:29,[],,,,,,all,,,,,,,,,,Monthly meeting to discuss mess and maintenance. Attendance is encouraged.,Shanker,,,,,,,,,,,,,,,,,meeting,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,6:30 PM,Hostel Residents Meeting,,,,,,,Common Hall,,,,"{""date"": ""empty"", ""acks"": ""json""}"
+announcements,A-B5DECB,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,2026-12-16T14:10:45,[],,,,,,all,,,,,,,,,,"Dear Students,
+
+This is to inform all students that coming late to the mess to about food and timimgs.
+
+Date: 2026-12-17 | Time: 18:14 | Location: infront of block b
+
+Please take note and cooperate with the hostel staff.
+
+- Hostel Administration",rajesh,2026-12-17,,,,,,,,,,,,,,,,announcement,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,18:14,about food,,,,,,,infront of block b,,,,"{""acks"": ""json""}"
+announcements,A-B3A0F9,COL-DCC521,,,,,,,,,,,,,,,,,,,,,2026-12-16T14:38:07,[],,,,,,all,,,,,,,,,,Monthly meeting to discuss mess and maintenance. Attendance is encouraged.,manoj,,,,,,,,,,,,,,,,,meeting,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,6:30 PM,Hostel Residents Meeting,,,,,,,Common Hall,,,,"{""date"": ""empty"", ""acks"": ""json""}"
+menus,COL-DEFAULT_Monday,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Idli, Sambar, Chutney",,,,,,,,,Monday,,,,,"Chapati, Paneer Curry, Rice",,,,,,,,,,,,,"Rice, Dal, Aloo Fry, Curd",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Tea, Samosa",,,,,,,,,,,,System,,,,,,
+menus,COL-DEFAULT_Tuesday,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dosa, Peanut Chutney",,,,,,,,,Tuesday,,,,,"Rice, Egg Curry / Veg Curry, Chapati",,,,,,,,,,,,,"Rice, Sambar, Cabbage Fry, Buttermilk",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Tea, Mirchi Bajji",,,,,,,,,,,,System,,,,,,
+menus,COL-DEFAULT_Wednesday,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Poori, Aloo Kurma",,,,,,,,,Wednesday,,,,,"Chapati, Dal Tadka, Rice",,,,,,,,,,,,,"Veg Biryani, Raita",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Coffee, Biscuits",,,,,,,,,,,,System,,,,,,
+menus,COL-DEFAULT_Thursday,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Upma, Banana",,,,,,,,,Thursday,,,,,"Fried Rice, Manchurian",,,,,,,,,,,,,"Rice, Rasam, Beans Fry, Curd",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Tea, Sprouts Chaat",,,,,,,,,,,,System,,,,,,
+menus,COL-DEFAULT_Friday,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Pongal, Vada",,,,,,,,,Friday,,,,,"Chicken Curry / Paneer, Rice, Chapati",,,,,,,,,,,,,"Rice, Dal, Brinjal Curry, Papad",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Tea, Puffs",,,,,,,,,,,,System,,,,,,
+menus,COL-DEFAULT_Saturday,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Bonda, Chutney",,,,,,,,,Saturday,,,,,"Pulao, Raita, Gulab Jamun",,,,,,,,,,,,,"Rice, Sambar, Mixed Veg, Curd",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Coffee, Cake",,,,,,,,,,,,System,,,,,,
+menus,COL-DEFAULT_Sunday,COL-DEFAULT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Chole Bhature,,,,,,,,,Sunday,,,,,"Chapati, Dal, Rice, Ice Cream",,,,,,,,,,,,,"Special Biryani, Raita",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Tea, Snacks",,,,,,,,,,,,System,,,,,,
+menus,COL-1EA7E5_Monday,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Idli, Sambar, Chutney",,,,,,,,,Monday,,,,,"Chapati, Paneer Curry, Rice",,,,,,,,,,,,,"Rice, Dal, Aloo Fry, Curd",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Tea, Samosa",,,,,,,,,,,,Shanker,,,,,,
+menus,COL-1EA7E5_Tuesday,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dosa, Peanut Chutney",,,,,,,,,Tuesday,,,,,"Rice, Egg Curry / Veg Curry, Chapati",,,,,,,,,,,,,"Rice, Sambar, Cabbage Fry, Buttermilk",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Tea, Mirchi Bajji",,,,,,,,,,,,Shanker,,,,,,
+menus,COL-1EA7E5_Wednesday,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Poori, Aloo Kurma",,,,,,,,,Wednesday,,,,,"Chapati, Dal Tadka, Rice",,,,,,,,,,,,,"Veg Biryani, Raita",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Coffee, Biscuits",,,,,,,,,,,,Shanker,,,,,,
+menus,COL-1EA7E5_Thursday,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Upma, Banana",,,,,,,,,Thursday,,,,,"Fried Rice, Manchurian",,,,,,,,,,,,,"Rice, Rasam, Beans Fry, Curd",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Tea, Sprouts Chaat",,,,,,,,,,,,Shanker,,,,,,
+menus,COL-1EA7E5_Friday,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Pongal, Vada",,,,,,,,,Friday,,,,,"Chicken Curry / Paneer, Rice, Chapati",,,,,,,,,,,,,"Rice, Dal, Brinjal Curry, Papad",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Tea, Puffs",,,,,,,,,,,,Shanker,,,,,,
+menus,COL-1EA7E5_Saturday,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Bonda, Chutney",,,,,,,,,Saturday,,,,,"Pulao, Raita, Gulab Jamun",,,,,,,,,,,,,"Rice, Sambar, Mixed Veg, Curd",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Coffee, Cake",,,,,,,,,,,,Shanker,,,,,,
+menus,COL-1EA7E5_Sunday,COL-1EA7E5,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Chole Bhature,,,,,,,,,Sunday,,,,,"Chapati, Dal, Rice, Ice Cream",,,,,,,,,,,,,"Special Biryani, Raita",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Tea, Snacks",,,,,,,,,,,,Shanker,,,,,,
+menus,COL-DCC521_Monday,COL-DCC521,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Idli, Sambar, Chutney",,,,,,,,,Monday,,,,,"Chapati, Paneer Curry, Rice",,,,,,,,,,,,,"Rice, Dal, Aloo Fry, Curd",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Tea, Samosa",,,,,,,,,,,,manoj,,,,,,
+menus,COL-DCC521_Tuesday,COL-DCC521,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Dosa, Peanut Chutney",,,,,,,,,Tuesday,,,,,"Rice, Egg Curry / Veg Curry, Chapati",,,,,,,,,,,,,"Rice, Sambar, Cabbage Fry, Buttermilk",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Tea, Mirchi Bajji",,,,,,,,,,,,manoj,,,,,,
+menus,COL-DCC521_Wednesday,COL-DCC521,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Poori, Aloo Kurma",,,,,,,,,Wednesday,,,,,"Chapati, Dal Tadka, Rice",,,,,,,,,,,,,"Veg Biryani, Raita",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Coffee, Biscuits",,,,,,,,,,,,manoj,,,,,,
+menus,COL-DCC521_Thursday,COL-DCC521,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Upma, Banana",,,,,,,,,Thursday,,,,,"Fried Rice, Manchurian",,,,,,,,,,,,,"Rice, Rasam, Beans Fry, Curd",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Tea, Sprouts Chaat",,,,,,,,,,,,manoj,,,,,,
+menus,COL-DCC521_Friday,COL-DCC521,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Pongal, Vada",,,,,,,,,Friday,,,,,"Chicken Curry / Paneer, Rice, Chapati",,,,,,,,,,,,,"Rice, Dal, Brinjal Curry, Papad",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Tea, Puffs",,,,,,,,,,,,manoj,,,,,,
+menus,COL-DCC521_Saturday,COL-DCC521,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Bonda, Chutney",,,,,,,,,Saturday,,,,,"Pulao, Raita, Gulab Jamun",,,,,,,,,,,,,"Rice, Sambar, Mixed Veg, Curd",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Coffee, Cake",,,,,,,,,,,,manoj,,,,,,
+menus,COL-DCC521_Sunday,COL-DCC521,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Chole Bhature,,,,,,,,,Sunday,,,,,"Chapati, Dal, Rice, Ice Cream",,,,,,,,,,,,,"Special Biryani, Raita",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"Tea, Snacks",,,,,,,,,,,,manoj,,,,,,
+mess_attendance,MA-86D88E,COL-DEFAULT,,,,samatha banda,,U-B6A679,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,2026-12-13,,,,,,,,,,,,,,,,,,,,,breakfast,,,,,,,,,,,,,,,,,,Mr. Ramesh (Warden),,,,,,,,,,,,,,,,,,,,,2026-12-13T19:34:27,,,,,,,,,,,,"{""roll"": ""empty""}"

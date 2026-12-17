@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leave approval · HostelNexa</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;700;800&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<style>body{background:linear-gradient(160deg,#053273,#08479E);min-height:100vh;display:grid;place-items:center;padding:18px}
+.pbox{background:#fff;border-radius:26px;max-width:480px;width:100%;overflow:hidden;box-shadow:0 30px 70px rgba(0,0,0,.35);animation:pop .5s}
+.phead{background:linear-gradient(135deg,#08479E,#0B5ED7);color:#fff;padding:24px}.phead h1{font-size:1.35rem}.phead p{opacity:.9}
+.pbody{padding:24px}.kv{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.kv span{color:var(--muted)}.kv b{text-align:right}
+.done{text-align:center;padding:30px 10px}.done i{font-style:normal;font-size:3.4rem;display:block;animation:stamp .6s}</style></head>
+<body><div class="pbox"><div class="phead"><h1>🛂 Leave approval request</h1><p>HostelNexa · Kamala Institute of Technology and Science</p></div><div class="pbody" id="box">Loading...</div></div>
+<script>
+const T=new URLSearchParams(location.search).get('t'),box=document.getElementById('box');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f=d=>new Date(d).toLocaleString('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'});
+async function load(){
+  try{const r=await fetch('/api/parent-action/'+T);const d=await r.json();if(!r.ok)throw new Error(d.detail);
+    if(d.parent_status!=='PENDING'||d.status!=='PENDING_PARENT')return fin(d.parent_status==='APPROVED');
+    box.innerHTML=`<p>Dear <b>${esc(d.parent_name)}</b>, your ward is asking permission to leave the hostel.</p>
+    <div class="kv"><span>Student</span><b>${esc(d.student_name)} (${esc(d.roll)})</b></div><div class="kv"><span>Going to</span><b>${esc(d.destination)}</b></div>
+    <div class="kv"><span>Leaves</span><b>${f(d.from_dt)}</b></div><div class="kv"><span>Returns</span><b>${f(d.to_dt)}</b></div><div class="kv"><span>Reason</span><b>${esc(d.reason)}</b></div>
+    <label>Note (optional)</label><input id="note" placeholder="Any message for the warden"><div class="actions" style="margin-top:18px"><button class="btn mint" style="flex:1" onclick="send(true)">✔ Approve</button><button class="btn red" style="flex:1" onclick="send(false)">✖ Reject</button></div>
+    <p class="meta" style="margin-top:14px">After you approve, the request goes to the warden for final approval.</p>`;
+  }catch(e){box.innerHTML=`<div class="empty">${esc(e.message||'Link is invalid or expired')}</div>`}}
+function fin(ok){box.innerHTML=`<div class="done"><i>${ok?'✅':'❌'}</i><h2>${ok?'Approved':'Rejected'}</h2><p class="meta">Your response has been recorded${ok?' and sent to the warden':''}. You can close this page.</p></div>`}
+async function send(a){const r=await fetch('/api/parent-action/'+T,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({approve:a,note:document.getElementById('note').value})});
+  const d=await r.json();if(!r.ok){box.innerHTML=`<div class="empty">${esc(d.detail)}</div>`;return}fin(a)}
+load();
+</script></body></html>

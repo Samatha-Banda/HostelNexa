@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HostelNexa · Multi-College Hostel Platform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;700;800&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=8">
+</head>
+<body>
+<div id="toasts"></div>
+<div id="modal-root"></div>
+
+<!-- AUTH / LANDING -->
+<div id="landing">
+  <header class="landing-nav">
+    <div class="landing-nav-inner">
+      <a href="#landing" class="landing-brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="28" height="28" fill="none">
+            <path d="M10 30L32 13L54 30V52H10V30Z" fill="#fff"/>
+            <rect x="17" y="34" width="30" height="4" rx="2" fill="#102A43"/>
+            <rect x="17" y="38" width="4" height="10" rx="1.5" fill="#102A43"/>
+            <rect x="43" y="38" width="4" height="10" rx="1.5" fill="#102A43"/>
+            <circle cx="24" cy="31" r="3.2" fill="#2563EB"/>
+            <path d="M29 29H43C45.2 29 47 30.8 47 33V34H29V29Z" fill="#2563EB"/>
+          </svg>
+        </span>
+        <span class="brand-copy">
+          <strong>HostelNexa</strong>
+          <small>Smart Hostel Management</small>
+        </span>
+      </a>
+
+      <nav class="landing-links" aria-label="Homepage sections">
+        <a href="#features">Facilities</a>
+        <a href="#workflow">How It Works</a>
+        <span class="nav-badge">Multi-College Campus Platform</span>
+      </nav>
+    </div>
+  </header>
+
+  <main class="landing-hero">
+    <section class="hero-stage" aria-label="Hostel Management Showcase">
+      <div class="hero-wallpaper">
+        <img src="hostel-hero.jpg" alt="Modern college hostel building with landscaped campus courtyard and students" class="hero-img">
+        <div class="hero-overlay">
+          <div class="hero-center-copy">
+            <span class="hero-eyebrow">Campus Living &amp; Student Accommodation</span>
+            <h1 class="hero-title">Smart Hostel Management Made Easy</h1>
+            <p class="hero-subtitle">A smarter way to manage hostel life, student accommodation and campus facilities.</p>
+          </div>
+          <div class="hero-highlights">
+            <div class="hero-chip"><span>🏠</span> Accommodation &amp; Blocks</div>
+            <div class="hero-chip"><span>🛂</span> Digital Leave &amp; Parent Approval</div>
+            <div class="hero-chip"><span>🍽️</span> Mess &amp; Gate Register</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="auth-corner" aria-label="Portal Login">
+      <div class="auth-card">
+        <div class="auth-head">
+          <div class="auth-badge" aria-hidden="true">
+            <svg viewBox="0 0 64 64" width="28" height="28" fill="none">
+              <path d="M10 30L32 13L54 30V52H10V30Z" fill="#fff"/>
+              <rect x="17" y="34" width="30" height="4" rx="2" fill="#102A43"/>
+              <rect x="17" y="38" width="4" height="10" rx="1.5" fill="#102A43"/>
+              <rect x="43" y="38" width="4" height="10" rx="1.5" fill="#102A43"/>
+              <circle cx="24" cy="31" r="3.2" fill="#2563EB"/>
+              <path d="M29 29H43C45.2 29 47 30.8 47 33V34H29V29Z" fill="#2563EB"/>
+            </svg>
+          </div>
+          <div>
+            <h2 class="auth-title">HostelNexa</h2>
+            <p class="auth-caption">Sign in or activate your campus portal</p>
+          </div>
+        </div>
+
+        <div class="auth-pills" id="authPills">
+          <button type="button" class="pill on" data-tab="student_login" onclick="setAuthTab('student_login')">✓ Student login</button>
+          <button type="button" class="pill" data-tab="staff_login" onclick="setAuthTab('staff_login')">Staff / Admin login</button>
+          <button type="button" class="pill" data-tab="student_join" onclick="setAuthTab('student_join')">Student join</button>
+          <button type="button" class="pill" data-tab="register_college" onclick="setAuthTab('register_college')">Register college</button>
+        </div>
+
+        <div id="authForm"></div>
+      </div>
+    </aside>
+  </main>
+
+  <section class="landing-features" id="features">
+    <div class="features-inner">
+      <div class="features-head">
+        <h2>Everything Your Hostel Needs in One Place</h2>
+        <p>Built for students, parents, wardens, watchmen, mess staff, and college administrators.</p>
+      </div>
+      <div class="feature-grid">
+        <article class="feature-card">
+          <div class="feature-ic">🛂</div>
+          <h3>Leave &amp; Parent Approval</h3>
+          <p>Students apply in seconds while parents approve directly via a secure link—no app login required.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-ic">🚪</div>
+          <h3>Live Gate Register</h3>
+          <p>Track student exits, returns, and automated overdue alerts in real time at the hostel gate.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-ic">🍽️</div>
+          <h3>Mess &amp; Facilities</h3>
+          <p>Daily meal menus, attendance logs, AI-summarized feedback, and smart maintenance routing.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-ic">🛡️</div>
+          <h3>Safety &amp; Announcements</h3>
+          <p>Instant emergency SOS alerts to wardens and block-wise digital notices for every resident.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="landing-workflow" id="workflow">
+    <div class="features-inner">
+      <div class="features-head">
+        <h2>How HostelNexa Works</h2>
+        <p>From college onboarding to parent-verified digital outpasses in four seamless steps.</p>
+      </div>
+      <div class="workflow-grid">
+        <div class="workflow-step">
+          <span class="step-num">1</span>
+          <h3>Join With College Code</h3>
+          <p>College Admin registers the campus and adds students; residents activate accounts with their College Code &amp; Roll Number.</p>
+        </div>
+        <div class="workflow-step">
+          <span class="step-num">2</span>
+          <h3>Apply Leave or Raise Request</h3>
+          <p>Students apply for leave, report room issues, check daily mess menus, or trigger emergency SOS anytime.</p>
+        </div>
+        <div class="workflow-step">
+          <span class="step-num">3</span>
+          <h3>Parent &amp; Warden Approval</h3>
+          <p>Parents approve instantly via a secure email/SMS link (no login required), followed by Warden review with AI insights.</p>
+        </div>
+        <div class="workflow-step">
+          <span class="step-num">4</span>
+          <h3>Digital Pass &amp; Gate Register</h3>
+          <p>A verified pass code is generated for the watchman to mark exit and return with automated overdue tracking.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="landing-footer">
+    <div class="footer-inner">
+      <span><strong>HostelNexa</strong> · Multi-College Hostel Management Platform</span>
+      <span class="footer-flow">Apply Leave → Parent Approve → Warden Pass → Gate Register</span>
+    </div>
+  </footer>
+</div>
+
+<!-- APP SHELL -->
+<div id="app" class="hidden">
+  <aside id="side"></aside>
+  <div class="main-wrap">
+    <header class="topbar">
+      <div class="top-left">
+        <button class="burger" onclick="document.getElementById('side').classList.toggle('open')">☰</button>
+        <div>
+          <div class="top-college" id="topCollege"></div>
+          <h2 id="pageTitle"></h2>
+        </div>
+      </div>
+      <div class="top-right">
+        <button class="bell" id="bell" onclick="toggleNotifs()">🔔<b id="bellN" class="hidden">0</b></button>
+        <div class="avatar" id="avatar"></div>
+      </div>
+    </header>
+    <main id="main"></main>
+  </div>
+  <div id="notifPanel" class="notif-panel hidden"></div>
+</div>
+
+<!-- ROLE-BASED AI CHATBOT WIDGET (Blue theme, simple Ask AI launcher) -->
+<button id="aiFab" class="ai-fab" data-theme="blue" onclick="toggleChat()" title="Ask AI" aria-label="Ask AI">
+  <span id="aiFabIcon">✨</span>
+  <span id="aiFabName" class="ai-fab-tag">Ask AI</span>
+</button>
+<div id="chat" class="chat hidden" data-theme="blue" role="dialog" aria-label="Ask AI">
+  <div class="chat-head">
+    <div class="chat-agent">
+      <span id="chatAvatar" class="chat-avatar">✨</span>
+      <div>
+        <b id="chatTitle">JoinMate AI</b>
+        <small id="chatRole">Registration &amp; Onboarding Guide</small>
+      </div>
+    </div>
+    <div class="chat-tools">
+      <button type="button" onclick="clearChat()" title="Clear conversation" aria-label="Clear conversation">🗑️</button>
+      <button type="button" id="chatMinBtn" onclick="minimizeChat()" title="Minimize" aria-label="Minimize chat">—</button>
+      <button type="button" onclick="closeChat()" title="Close" aria-label="Close chat">✕</button>
+    </div>
+  </div>
+  <div id="chatLog" class="chat-log"></div>
+  <div class="chips" id="chatChips"></div>
+  <div class="chat-in">
+    <input id="chatInput" placeholder="Ask a question..." onkeydown="if(event.key==='Enter')sendChat()">
+    <button type="button" id="chatSendBtn" class="btn chat-send" onclick="sendChat()">Send</button>
+  </div>
+</div>
+<script src="jsqr.min.js"></script>
+<script src="app.js?v=8"></script>
+</body>
+</html>
