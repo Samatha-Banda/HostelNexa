@@ -1164,6 +1164,8 @@ def _qr_svg(payload: str) -> str:
         svg = svg.split("?>", 1)[1].lstrip()
     # Add crisp edge rendering and solid white background for reliable screen/photo scanning
     svg = svg.replace("<svg ", '<svg shape-rendering="crispEdges" ', 1)
+    if "fill=" not in svg.split("<path", 1)[-1]:
+        svg = svg.replace("<path ", '<path fill="#000000" ', 1)
     idx = svg.find(">")
     if idx != -1:
         svg = svg[: idx + 1] + '<rect width="100%" height="100%" fill="#ffffff"/>' + svg[idx + 1 :]
@@ -1194,15 +1196,17 @@ def _require_mess_admin(u=Depends(require(*STAFF))):
 
 def _validate_qr_token(raw_token: str, scanner: dict):
     raw = (raw_token or "").strip()
+    if raw.lower().startswith("upi://"):
+        raise HTTPException(400, "That is a UPI Payment QR code. Please scan the Student's Digital QR from Profile → My QR Code.")
     m = re.search(r"HNQR1\.[A-Za-z0-9_-]+", raw)
     tok = m.group(0) if m else raw
     if not tok or not tok.startswith("HNQR1."):
         print(f"[QR SCAN] Invalid format by {scanner.get('email')}: raw={raw[:40]!r}")
-        raise HTTPException(400, "Invalid QR Code. Please scan a valid HostelNexa student QR.")
+        raise HTTPException(400, "Invalid QR Code. Please scan a valid HostelNexa student QR (Profile → My QR Code).")
     rec = db.qr_tokens.find_one({"token": tok})
     if not rec:
         print(f"[QR SCAN] Token not found in DB ({dbm.DB_MODE}) by {scanner.get('email')}: tok={tok}")
-        raise HTTPException(404, "Invalid QR Code. Token not recognized.")
+        raise HTTPException(404, "Invalid QR Code. Token not recognized on this server — ensure Student & Scanner use the same site URL and refresh Student's My QR Code.")
     if rec.get("college_id") != scanner.get("college_id"):
         print(f"[QR SCAN] College mismatch: token={rec.get('college_id')} scanner={scanner.get('college_id')}")
         raise HTTPException(403, "Access denied: QR code belongs to another college")

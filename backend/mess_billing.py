@@ -12,6 +12,8 @@ from notify import notify, now_iso
 import time_sync as TS
 
 DEFAULT_DAILY_FEE = Decimal("110.00")
+DEFAULT_QR_URL = "/mess-payment-qr.jpg"
+DEFAULT_PAYEE_NAME = "Union Bank - 1800 (Mess Account)"
 MEALS = ("breakfast", "lunch", "snacks", "dinner")
 DEFAULT_INSTRUCTIONS = (
     "Scan the Mess Incharge UPI QR code using any UPI app (GPay, PhonePe, Paytm), "
@@ -116,8 +118,9 @@ def get_mess_settings(cid: str) -> dict:
         "_id": sid,
         "college_id": cid,
         "upi_id": (doc.get("upi_id") or "").strip(),
-        "payee_name": (doc.get("payee_name") or "").strip(),
+        "payee_name": (doc.get("payee_name") or DEFAULT_PAYEE_NAME).strip(),
         "qr_image": doc.get("qr_image") or "",
+        "default_qr_url": DEFAULT_QR_URL,
         "daily_fee": float(daily_fee),
         "partial_payments_enabled": bool(doc.get("partial_payments_enabled", True)),
         "payment_instructions": (doc.get("payment_instructions") or DEFAULT_INSTRUCTIONS).strip(),
@@ -190,16 +193,17 @@ def save_mess_settings(cid: str, payload: dict, actor: dict) -> dict:
 
 def get_public_payment_settings(cid: str, amount: Decimal | None = None, note: str = "HostelNexa Mess Fee") -> dict:
     s = get_mess_settings(cid)
-    upi_svg = _upi_qr_svg(s["upi_id"], s["payee_name"] or "Hostel Mess", amount=amount, note=note) if s["upi_id"] else ""
+    upi_svg = _upi_qr_svg(s["upi_id"], s["payee_name"] or DEFAULT_PAYEE_NAME, amount=amount, note=note) if s["upi_id"] else ""
     return {
         "upi_id": s["upi_id"],
         "payee_name": s["payee_name"],
         "qr_image": s["qr_image"],
+        "default_qr_url": DEFAULT_QR_URL,
         "upi_qr_svg": upi_svg,
         "daily_fee": s["daily_fee"],
         "partial_payments_enabled": s["partial_payments_enabled"],
         "payment_instructions": s["payment_instructions"],
-        "configured": bool(s["qr_image"] or s["upi_id"]),
+        "configured": True,
     }
 
 
@@ -329,6 +333,7 @@ def _compute_single_month_core(
 
     amount_paid = paid_map.get(month, Decimal("0.00")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     month_pending = max(Decimal("0.00"), (total_mess_fee - amount_paid)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    advance_credit = max(Decimal("0.00"), (amount_paid - total_mess_fee)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     pending_verification = pending_verif_map.get(month, Decimal("0.00")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
     return {
@@ -350,6 +355,7 @@ def _compute_single_month_core(
         "total_mess_fee": float(total_mess_fee),
         "amount_paid": float(amount_paid),
         "month_pending": float(month_pending),
+        "advance_credit": float(advance_credit),
         "pending_verification": float(pending_verification),
         "existing": existing,
     }
@@ -568,6 +574,8 @@ def submit_mess_payment(cid: str, stu: dict, payload: dict) -> dict:
         raise ValueError("Enter a valid payment amount")
     if amt <= Decimal("0.00"):
         raise ValueError("Payment amount must be greater than ₹0")
+    if amt > Decimal("100000.00"):
+        raise ValueError("Payment amount cannot exceed ₹1,00,000 per transaction")
 
     # Prevent duplicate transaction IDs across pending or verified payments
     for p in db.mess_payments.find({"college_id": cid, "transaction_id": tx_id}):
@@ -582,26 +590,9 @@ def submit_mess_payment(cid: str, stu: dict, payload: dict) -> dict:
         max_due = prev_due
         include_prev = True
 
-    if max_due <= Decimal("0.00"):
-        raise ValueError("No pending mess dues found for the selected billing period")
-
     settings = get_mess_settings(cid)
-    if not settings["partial_payments_enabled"] and amt < max_due:
+    if not settings["partial_payments_enabled"] and max_due > Decimal("0.00") and amt < max_due:
         raise ValueError(f"Partial payments are disabled. Please pay the full pending amount of ₹{max_due:.2f}")
-    if amt > max_due:
-        raise ValueError(f"Payment amount (₹{amt:.2f}) cannot exceed total pending due (₹{max_due:.2f})")
-
-    # Guard against flooding duplicate pending submissions exceeding remaining due
-    pending_submitted = sum(
-        (_dec(p.get("amount")) for p in db.mess_payments.find({"college_id": cid, "student_id": stu["_id"]})
-         if (p.get("verification_status") or "").upper() == "PENDING"),
-        Decimal("0.00"),
-    )
-    if pending_submitted + amt > max_due:
-        raise ValueError(
-            f"You already have ₹{pending_submitted:.2f} pending verification. "
-            f"Remaining unsubmitted due is ₹{max(Decimal('0.00'), max_due - pending_submitted):.2f}."
-        )
 
     proof_img = _validate_data_image(payload.get("proof_image"))
     when = now_iso()

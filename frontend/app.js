@@ -538,7 +538,7 @@ async function menuEditor() {
 function fillMenu() { const d = window._menu.find(x => x._id === v('mn_day')); if (d) ['breakfast', 'lunch', 'snacks', 'dinner'].forEach(k => $('#mn_' + k).value = d[k]); }
 async function saveMenu() { await act(() => api('/mess/menu', { method: 'POST', body: { day: v('mn_day'), breakfast: v('mn_breakfast'), lunch: v('mn_lunch'), snacks: v('mn_snacks'), dinner: v('mn_dinner') } }), 'Menu saved'); }
 const weekTable = m => `<table><tr><th>Day</th><th>Breakfast</th><th>Lunch</th><th>Snacks</th><th>Dinner</th></tr>${m.week.map(d => `<tr class="${d._id === m.today ? 'today' : ''}"><td>${d._id}</td><td>${esc(d.breakfast)}</td><td>${esc(d.lunch)}</td><td>${esc(d.snacks)}</td><td>${esc(d.dinner)}</td></tr>`).join('')}</table>`;
-const AFTER = { s_leave: () => initLeaveForm(), s_mess: () => fillStars(), g_gate: () => gateLoad(), w_dash: () => { loadFeed(); S.timer = setInterval(loadFeed, 8000); }, w_mess: () => fillMenu(), m_menu: () => fillMenu() };
+const AFTER = { s_leave: () => initLeaveForm(), s_mess: () => { fillStars(); S.timer = setInterval(pollStudentMessUpdates, 8000); }, g_gate: () => gateLoad(), w_dash: () => { loadFeed(); S.timer = setInterval(loadFeed, 8000); }, w_mess: () => fillMenu(), m_menu: () => fillMenu() };
 
 /* ---------- admin modals & actions ---------- */
 function openAddStudentModal(existing = null) {
@@ -990,16 +990,18 @@ const VIEWS = {
             <div class="bill-row"><span>Daily Mess Fee</span><b>${inr(bill.daily_fee || 110)}</b></div>
             <div class="bill-row"><span>Total Monthly Bill</span><b>${inr(bill.total_mess_fee || 0)}</b></div>
             <div class="bill-row"><span>Amount Paid (Verified)</span><b style="color:#059669">${inr(bill.amount_paid || 0)}</b></div>
+            ${bill.advance_credit > 0 ? `<div class="bill-row"><span>Advance / Credit Balance</span><b style="color:#059669">+${inr(bill.advance_credit)}</b></div>` : ''}
+            ${bill.pending_verification > 0 ? `<div class="bill-row"><span>Submitted (Pending Verification)</span><b style="color:#D97706">${inr(bill.pending_verification)}</b></div>` : ''}
             ${bill.previous_dues > 0 ? `<div class="bill-row"><span>Previous Unpaid Dues <small class="meta">(${prevList.map(x => `${esc(fmtMonth(x.month))}: ${inr(x.pending)}`).join(', ')})</small></span><b style="color:#D97706">${inr(bill.previous_dues)}</b></div>` : ''}
             <div class="bill-total-bar">
               <span>Pending Balance</span>
               <b style="color:${bill.pending_amount > 0 ? '#DC2626' : '#059669'}">${inr(bill.pending_amount || 0)}</b>
             </div>
           </div>
-          ${bill.pending_verification > 0 ? `<div class="insight warn" style="margin-top:12px"><b>${inr(bill.pending_verification)}</b> submitted and awaiting Mess Incharge verification (PENDING).</div>` : ''}
+          ${bill.pending_verification > 0 ? `<div class="insight warn" style="margin-top:12px"><b>${inr(bill.pending_verification)}</b> submitted and awaiting Mess Incharge verification (PENDING). Once verified, your paid amount and balance update automatically.</div>` : ''}
           <div class="actions" style="justify-content:space-between;align-items:center;padding-top:6px">
-            <span class="meta">${bill.pending_amount > 0 ? 'Use Pay Mess Fee to scan Mess UPI QR.' : 'No outstanding dues for this month.'}</span>
-            ${bill.pending_amount > 0 ? `<button type="button" class="btn blue sm" onclick="openPayMessModal()">Pay Now</button>` : `<span class="chip c-PAID">Cleared</span>`}
+            <span class="meta">${bill.pending_amount > 0 ? 'Use Pay Mess Fee to scan Mess UPI QR.' : 'You can also pay an advance/custom amount via Pay Mess Fee.'}</span>
+            <button type="button" class="btn ${bill.pending_amount > 0 ? 'blue' : 'ghost'} sm" onclick="openPayMessModal()">${bill.pending_amount > 0 ? 'Pay Now' : 'Pay Custom / Advance'}</button>
           </div>
         </div>
 
@@ -1316,7 +1318,7 @@ const VIEWS = {
             <h3 style="justify-content:center">Student Payment QR Preview</h3>
             <div class="meta" style="margin-bottom:12px">This QR code and UPI ID appear automatically when students click <b>Pay Mess Fee</b>.</div>
             <div class="mess-qr-preview" id="msQrPreview">
-              ${settings.qr_image ? `<img src="${settings.qr_image}" alt="Mess Payment QR Code">` : empty('No QR image uploaded yet.<br><small>If you set a Mess UPI ID, a scannable UPI QR will also be auto-generated for students.</small>')}
+              <img src="${settings.qr_image || settings.default_qr_url || '/mess-payment-qr.jpg'}" alt="Mess Payment QR Code">
             </div>
             ${settings.upi_id ? `<div class="meta" style="margin-top:10px">UPI ID: <b>${esc(settings.upi_id)}</b> · Payee: <b>${esc(settings.payee_name || 'Hostel Mess')}</b></div>` : ''}
           </div>
@@ -1928,10 +1930,37 @@ async function openMyQrModal() {
     <div class="actions" style="justify-content:center;margin-top:16px">
       <button type="button" class="btn ghost sm" onclick="refreshMyQr()">↻ Refresh Now</button>
       <button type="button" class="btn ghost sm" onclick="copyQrToken()">📋 Copy Code</button>
+      <button type="button" class="btn ghost sm" onclick="downloadMyQrPng()">⬇ Download PNG</button>
       <button type="button" class="btn blue" onclick="closeModal()">Close</button>
     </div>
   </div>`);
   await refreshMyQr();
+}
+
+function downloadMyQrPng() {
+  const svgEl = $('#qrSvgWrap svg');
+  if (!svgEl) return toast('QR Code is still loading', 'err');
+  const xml = new XMLSerializer().serializeToString(svgEl);
+  const blob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const img = new Image();
+  img.onload = () => {
+    URL.revokeObjectURL(url);
+    const c = document.createElement('canvas');
+    c.width = 480; c.height = 480;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, 480, 480);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, 40, 40, 400, 400);
+    const a = document.createElement('a');
+    a.href = c.toDataURL('image/png');
+    a.download = `hostelnexa_qr_${((S.user && S.user.student_id) || 'student')}.png`;
+    a.click();
+    toast('QR image downloaded (valid for current 60s window)');
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); toast('Could not export QR image', 'err'); };
+  img.src = url;
 }
 
 function copyQrToken() {
@@ -2088,34 +2117,20 @@ async function decodeImageData(canvas, ctx, multiPass = false) {
     const code = window.jsQR(imgData.data, imgData.width, imgData.height, { inversionAttempts: 'attemptBoth' });
     return (code && code.data) ? code.data : null;
   };
+  const tryScaled = (src, sx, sy, sw, sh, maxDim = 720) => {
+    const scale = Math.min(1, maxDim / Math.max(sw, sh));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(sw * scale));
+    c.height = Math.max(1, Math.round(sh * scale));
+    const cx = c.getContext('2d', { willReadFrequently: true });
+    cx.fillStyle = '#FFFFFF';
+    cx.fillRect(0, 0, c.width, c.height);
+    cx.drawImage(src, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    return tryJsQr(c, cx);
+  };
+
   let found = tryJsQr(canvas, ctx);
   if (found) return found;
-
-  // Retry on center reticle crop for webcam glare or full-screen screenshots
-  if (canvas.width >= 320 && canvas.height >= 240) {
-    const cw = Math.round(canvas.width * 0.62), ch = Math.round(canvas.height * 0.62);
-    const sx = Math.round((canvas.width - cw) / 2), sy = Math.round((canvas.height - ch) / 2);
-    const sub = document.createElement('canvas');
-    sub.width = cw; sub.height = ch;
-    const sctx = sub.getContext('2d', { willReadFrequently: true });
-    sctx.drawImage(canvas, sx, sy, cw, ch, 0, 0, cw, ch);
-    found = tryJsQr(sub, sctx);
-    if (found) return found;
-  }
-
-  // Additional scaled-down pass for high-resolution uploaded screenshots/photos
-  if (multiPass && Math.max(canvas.width, canvas.height) > 900) {
-    const scale = 800 / Math.max(canvas.width, canvas.height);
-    const sc = document.createElement('canvas');
-    sc.width = Math.round(canvas.width * scale);
-    sc.height = Math.round(canvas.height * scale);
-    const sctx = sc.getContext('2d', { willReadFrequently: true });
-    sctx.fillStyle = '#FFFFFF';
-    sctx.fillRect(0, 0, sc.width, sc.height);
-    sctx.drawImage(canvas, 0, 0, sc.width, sc.height);
-    found = tryJsQr(sc, sctx);
-    if (found) return found;
-  }
 
   if (QR_STATE.detector) {
     try {
@@ -2123,6 +2138,30 @@ async function decodeImageData(canvas, ctx, multiPass = false) {
       if (codes && codes.length && codes[0].rawValue) return codes[0].rawValue;
     } catch { }
   }
+
+  // Center reticle crop (62% and tighter 45%) for webcam glare or full-screen screenshots
+  for (const frac of (multiPass ? [0.64, 0.46, 0.34] : [0.62])) {
+    if (canvas.width >= 260 && canvas.height >= 200) {
+      const cw = Math.round(canvas.width * frac), ch = Math.round(canvas.height * frac);
+      const sx = Math.round((canvas.width - cw) / 2), sy = Math.round((canvas.height - ch) / 2);
+      found = tryScaled(canvas, sx, sy, cw, ch, 720);
+      if (found) return found;
+    }
+  }
+
+  // Scaled-down passes & quadrant scan for high-resolution screenshots/photos
+  if (multiPass) {
+    for (const maxD of [900, 560]) {
+      found = tryScaled(canvas, 0, 0, canvas.width, canvas.height, maxD);
+      if (found) return found;
+    }
+    const hw = Math.round(canvas.width / 2), hh = Math.round(canvas.height / 2);
+    for (const [qx, qy] of [[0, 0], [hw, 0], [0, hh], [hw, hh]]) {
+      found = tryScaled(canvas, qx, qy, hw, hh, 640);
+      if (found) return found;
+    }
+  }
+
   return null;
 }
 
@@ -2479,70 +2518,115 @@ function openPayMessModal() {
   const totalDue = Number(bill.pending_amount || 0);
   const canPartial = ps.partial_payments_enabled !== false;
 
-  const qrHtml = ps.qr_image
-    ? `<img src="${ps.qr_image}" alt="Mess Incharge Payment QR Code">`
+  const qrSrc = ps.qr_image || ps.default_qr_url || '/mess-payment-qr.jpg';
+  const qrHtml = qrSrc
+    ? `<img src="${qrSrc}" alt="Mess Payment QR Code">`
     : (ps.upi_qr_svg ? ps.upi_qr_svg : `<div class="empty" style="padding:14px">Mess Incharge has not configured a payment QR yet.</div>`);
+
+  const presets = totalDue > 0
+    ? [
+        { label: `Full Due (${inr(totalDue)})`, val: totalDue },
+        ...(totalDue >= 100 && canPartial ? [{ label: `Half (${inr(Math.ceil(totalDue / 2))})`, val: Math.ceil(totalDue / 2) }] : []),
+        ...(canPartial ? [{ label: '₹500', val: 500 }, { label: '₹1,000', val: 1000 }] : []),
+      ]
+    : [{ label: '₹500', val: 500 }, { label: '₹1,000', val: 1000 }, { label: '₹2,200', val: 2200 }];
+
+  const initAmt = totalDue > 0 ? totalDue : '';
 
   modal(`<div class="pay-modal">
     <div class="qr-modal-head" style="text-align:left;margin-bottom:14px">
-      <h3 style="justify-content:flex-start">💳 Pay Mess Fee · ${esc(fmtMonth(bill.month))}</h3>
+      <h3 style="justify-content:flex-start">Pay Mess Fee · ${esc(fmtMonth(bill.month))}</h3>
       <div class="qr-stu">${esc(u.name || '')} · Roll: ${esc(u.student_id || '-')} · ${esc(col.name || u.college_name || '')}</div>
     </div>
 
     <div class="pay-summary-box">
       <div><span>Monthly Bill (${bill.present_days || 0}d × ${inr(bill.daily_fee || 110)})</span><b>${inr(bill.total_mess_fee || 0)}</b></div>
       <div><span>Amount Already Paid</span><b style="color:#065F46">${inr(bill.amount_paid || 0)}</b></div>
+      ${bill.advance_credit > 0 ? `<div><span>Advance Credit</span><b style="color:#065F46">+${inr(bill.advance_credit)}</b></div>` : ''}
       ${prevDue > 0 ? `<div><span>Previous Unpaid Dues</span><b style="color:#B45309">${inr(prevDue)}</b></div>` : ''}
       <div class="pay-due-row"><span>Remaining Due</span><b id="pmDueText" style="color:${totalDue > 0 ? '#B91C1C' : '#065F46'}">${inr(totalDue)}</b></div>
     </div>
 
-    ${totalDue <= 0 ? `
-      <div class="insight good" style="margin-top:12px">✅ You have no pending dues for ${esc(fmtMonth(bill.month))}.</div>
-      <div class="actions" style="justify-content:flex-end"><button type="button" class="btn blue" onclick="closeModal()">Close</button></div>
-    ` : `
-      <div class="pay-qr-card">
-        <div class="pay-qr-img">${qrHtml}</div>
-        <div class="pay-qr-info">
-          <b>${esc(ps.payee_name || 'Mess Account')}</b>
-          ${ps.upi_id ? `<div class="meta">UPI ID: <code>${esc(ps.upi_id)}</code> <button type="button" class="btn ghost sm" onclick="copyText('${esc(ps.upi_id)}','UPI ID copied')">Copy</button></div>` : ''}
-          <p class="meta" style="margin-top:6px">${esc(ps.payment_instructions || 'Scan QR via any UPI app and submit your UPI Transaction ID below.')}</p>
-        </div>
+    <div class="pay-qr-card">
+      <div class="pay-qr-img">${qrHtml}</div>
+      <div class="pay-qr-info">
+        <b>${esc(ps.payee_name || 'Union Bank - 1800 (Mess Account)')}</b>
+        ${ps.upi_id ? `<div class="meta">UPI ID: <code>${esc(ps.upi_id)}</code> <button type="button" class="btn ghost sm" onclick="copyText('${esc(ps.upi_id)}','UPI ID copied')">Copy</button></div>` : ''}
+        <p class="meta" style="margin-top:6px">${esc(ps.payment_instructions || 'Scan this QR using PhonePe, GPay, or Paytm, enter the amount you want to pay below, and submit your UPI Transaction ID / UTR.')}</p>
       </div>
+    </div>
 
-      ${prevDue > 0 && monthDue > 0 ? `
-        <label class="pay-check">
-          <input type="checkbox" id="pm_inc_prev" checked onchange="togglePayPrevDue()">
-          <span>Include Previous Unpaid Dues (${inr(prevDue)}) in this payment</span>
-        </label>` : `<input type="hidden" id="pm_inc_prev" value="1">`}
+    ${prevDue > 0 && monthDue > 0 ? `
+      <label class="pay-check">
+        <input type="checkbox" id="pm_inc_prev" checked onchange="togglePayPrevDue()">
+        <span>Include Previous Unpaid Dues (${inr(prevDue)}) in this payment</span>
+      </label>` : `<input type="hidden" id="pm_inc_prev" value="1">`}
 
-      <div class="row">
-        <div>
-          <label>Amount to Pay (₹) *</label>
-          <input id="pm_amt" type="number" step="0.01" min="1" max="${totalDue}" value="${totalDue}" ${canPartial ? '' : 'readonly'}>
-          <div class="meta">${canPartial ? 'Full or partial payment allowed' : 'Partial payments disabled by Mess Incharge'}</div>
-        </div>
-        <div>
-          <label>UPI Transaction ID / UTR *</label>
-          <input id="pm_tx" placeholder="e.g. 435219876543" maxlength="64">
+    <div style="margin-top:12px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <label style="margin:0">Enter Amount You Want to Pay (₹) *</label>
+        <div class="pay-presets">
+          ${presets.map(p => `<button type="button" class="pay-preset-btn" onclick="setPayPreset(${p.val})">${esc(p.label)}</button>`).join('')}
         </div>
       </div>
-      <div class="row">
-        <div>
-          <label>Payment Screenshot (optional)</label>
-          <input id="pm_proof" type="file" accept="image/*">
-        </div>
-        <div>
-          <label>Payment App / Notes (optional)</label>
-          <input id="pm_notes" placeholder="GPay / PhonePe / Paytm">
-        </div>
+    </div>
+
+    <div class="row" style="margin-top:6px">
+      <div>
+        <input id="pm_amt" type="number" step="0.01" min="1" max="100000" value="${esc(initAmt)}" placeholder="Enter amount (e.g. 500 or 2200)" oninput="updatePayAmountPreview()" ${!canPartial && totalDue > 0 ? 'readonly' : ''}>
+        <div class="meta" id="pmPreviewAfter">${canPartial || totalDue <= 0 ? 'Enter any amount you wish to pay.' : 'Partial payments disabled by Mess Incharge'}</div>
       </div>
-      <div class="insight warn" style="margin-top:10px">🔒 Security: Submitted UPI transactions remain <b>PENDING</b> until verified by your Mess Incharge.</div>
-      <div class="actions" style="justify-content:flex-end">
-        <button type="button" class="btn ghost" onclick="closeModal()">Cancel</button>
-        <button type="button" class="btn blue" id="pmSubmitBtn" onclick="submitStudentMessPayment()">Submit Payment for Verification</button>
+      <div>
+        <input id="pm_tx" placeholder="UPI Transaction ID / UTR *" maxlength="64">
+        <div class="meta">12-digit UTR or UPI ref from payment app</div>
       </div>
-    `}
+    </div>
+    <div class="row">
+      <div>
+        <label>Payment Screenshot (optional)</label>
+        <input id="pm_proof" type="file" accept="image/*">
+      </div>
+      <div>
+        <label>Payment App / Notes (optional)</label>
+        <input id="pm_notes" placeholder="PhonePe / GPay / Paytm">
+      </div>
+    </div>
+    <div class="insight warn" style="margin-top:10px">Submitted payments stay <b>PENDING</b> until verified by your Mess Incharge, then your Mess Bill updates automatically.</div>
+    <div class="actions" style="justify-content:flex-end">
+      <button type="button" class="btn ghost" onclick="closeModal()">Cancel</button>
+      <button type="button" class="btn blue" id="pmSubmitBtn" onclick="submitStudentMessPayment()">Submit Payment</button>
+    </div>
   </div>`);
+  updatePayAmountPreview();
+}
+
+function setPayPreset(val) {
+  const el = $('#pm_amt');
+  if (!el) return;
+  el.value = val;
+  updatePayAmountPreview();
+}
+
+function updatePayAmountPreview() {
+  const ov = window._stuMessData, el = $('#pmPreviewAfter');
+  if (!ov || !el) return;
+  const bill = ov.bill || {};
+  const cb = $('#pm_inc_prev');
+  const inc = cb && cb.type === 'checkbox' ? cb.checked : true;
+  const due = inc ? Number(bill.pending_amount || 0) : Number(bill.month_pending || 0);
+  const amt = Math.max(0, parseFloat(v('pm_amt')) || 0);
+  if (amt <= 0) {
+    el.innerHTML = 'Enter how much you want to pay (₹1 or more).';
+    return;
+  }
+  if (amt > due) {
+    const adv = amt - due;
+    el.innerHTML = due > 0
+      ? `Clears full due (<b>${inr(due)}</b>) + <b>${inr(adv)}</b> advance credit in Mess Bill.`
+      : `Adds <b>${inr(adv)}</b> advance payment to your Mess Bill once verified.`;
+  } else {
+    el.innerHTML = `Remaining Due after verification: <b>${inr(due - amt)}</b>`;
+  }
 }
 
 function togglePayPrevDue() {
@@ -2553,7 +2637,26 @@ function togglePayPrevDue() {
   const inc = cb && cb.type === 'checkbox' ? cb.checked : true;
   const due = inc ? Number(bill.pending_amount || 0) : Number(bill.month_pending || 0);
   if ($('#pmDueText')) $('#pmDueText').textContent = inr(due);
-  if ($('#pm_amt')) { $('#pm_amt').max = due; $('#pm_amt').value = due; }
+  if ($('#pm_amt') && due > 0) { $('#pm_amt').value = due; }
+  updatePayAmountPreview();
+}
+
+async function pollStudentMessUpdates() {
+  if (S.view !== 's_mess' || ($('#modal-root') && $('#modal-root').innerHTML.trim())) return;
+  const prev = window._stuMessData;
+  if (!prev) return;
+  try {
+    const next = await api('/mess/student/overview?month=' + encodeURIComponent(prev.month || ''));
+    const pb = prev.bill || {}, nb = next.bill || {};
+    const changed = pb.present_days !== nb.present_days
+      || pb.total_mess_fee !== nb.total_mess_fee
+      || pb.amount_paid !== nb.amount_paid
+      || pb.pending_amount !== nb.pending_amount
+      || pb.pending_verification !== nb.pending_verification
+      || pb.status !== nb.status
+      || (prev.payments || []).length !== (next.payments || []).length;
+    if (changed && S.view === 's_mess') go('s_mess', next.month);
+  } catch { }
 }
 
 async function submitStudentMessPayment() {

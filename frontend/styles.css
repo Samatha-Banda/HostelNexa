@@ -765,6 +765,9 @@ tr.today td{background:var(--blue-soft);font-weight:700}
 .pay-qr-info code{background:#fff;padding:2px 7px;border-radius:6px;border:1px solid #BFDBFE;font-size:.82rem}
 .pay-check{display:flex;align-items:center;gap:8px;font-weight:700;margin:12px 0 4px;cursor:pointer}
 .pay-check input{width:auto}
+.pay-presets{display:flex;gap:6px;flex-wrap:wrap}
+.pay-preset-btn{padding:4px 10px;border-radius:999px;background:#EFF6FF;border:1px solid #BFDBFE;color:#08479E;font-size:.74rem;font-weight:700;transition:.15s}
+.pay-preset-btn:hover{background:#2563EB;color:#fff;border-color:#2563EB}
 
 .mf-filters{display:grid;grid-template-columns:minmax(180px,1.5fr) repeat(5,minmax(115px,1fr));gap:10px;margin-bottom:14px}
 .mf-verif-filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
