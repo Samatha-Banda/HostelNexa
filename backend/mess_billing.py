@@ -560,13 +560,19 @@ def student_mess_overview(cid: str, stu: dict, month: str | None = None) -> dict
 
 
 # ---------------- Student Payment Submission & Staff Verification ----------------
+def validate_upi_transaction_id(raw_tx: str) -> str:
+    tx_id = re.sub(r"\s+", "", (raw_tx or "").strip().upper())
+    if not re.fullmatch(r"(?:\d{12}|T\d{18,26}|(?:UTR|UPI|AXL|YBL|IBL|OK|SBI|HDFC|ICICI)[A-Z0-9]{9,24})", tx_id):
+        raise ValueError("Invalid UPI Transaction ID / UTR. Enter the exact 12-digit numeric UTR (e.g. 435219876543) or PhonePe Transaction ID (T...) from your UPI receipt.")
+    if tx_id in ("012345678901", "123456789012", "987654321098") or len(set(tx_id)) < 4:
+        raise ValueError("Invalid or dummy UPI Transaction ID / UTR. Enter the real UTR from your payment app.")
+    return tx_id
+
+
 def submit_mess_payment(cid: str, stu: dict, payload: dict) -> dict:
     m = validate_month(payload.get("billing_month"))
     include_prev = bool(payload.get("include_previous_dues", True))
-    tx_raw = (payload.get("transaction_id") or "").strip().upper()
-    tx_id = re.sub(r"\s+", "", tx_raw)
-    if not re.fullmatch(r"[A-Z0-9_-]{6,64}", tx_id):
-        raise ValueError("Enter a valid UPI Transaction ID / UTR (6-64 letters or digits)")
+    tx_id = validate_upi_transaction_id(payload.get("transaction_id") or "")
 
     try:
         amt = _dec(payload.get("amount"))
@@ -608,6 +614,7 @@ def submit_mess_payment(cid: str, stu: dict, payload: dict) -> dict:
         "room": stu.get("room") or "",
         "billing_month": m,
         "include_previous_dues": include_prev,
+        "submitted_amount": float(amt),
         "amount": float(amt),
         "transaction_id": tx_id,
         "payment_method": (payload.get("payment_method") or "UPI QR").strip()[:40],
@@ -630,7 +637,7 @@ def submit_mess_payment(cid: str, stu: dict, payload: dict) -> dict:
     return pdoc
 
 
-def verify_or_reject_payment(cid: str, pid: str, actor: dict, approve: bool, reason: str = "") -> dict:
+def verify_or_reject_payment(cid: str, pid: str, actor: dict, approve: bool, reason: str = "", verified_amount: float | None = None) -> dict:
     p = db.mess_payments.find_one({"_id": pid})
     if not p:
         raise ValueError("Payment record not found")
@@ -651,7 +658,11 @@ def verify_or_reject_payment(cid: str, pid: str, actor: dict, approve: bool, rea
             if other["_id"] != pid and (other.get("verification_status") or "").upper() == "VERIFIED":
                 raise ValueError(f"Duplicate transaction ID {tx_id} was already verified on another record")
 
-        amt_left = _dec(p.get("amount"))
+        claimed_amt = _dec(p.get("submitted_amount", p.get("amount")))
+        actual_amt = _dec(verified_amount) if verified_amount is not None else claimed_amt
+        if actual_amt <= Decimal("0.00") or actual_amt > Decimal("100000.00"):
+            raise ValueError("Verified bank amount must be between ₹1 and ₹1,00,000")
+        amt_left = actual_amt
         target_m = p.get("billing_month") or current_month()
         allocations: list[dict] = []
 
@@ -689,6 +700,9 @@ def verify_or_reject_payment(cid: str, pid: str, actor: dict, approve: bool, rea
             {"_id": pid},
             {"$set": {
                 "verification_status": "VERIFIED",
+                "submitted_amount": float(claimed_amt),
+                "amount": float(actual_amt),
+                "amount_adjusted": actual_amt != claimed_amt,
                 "allocations": allocations,
                 "verified_by": actor.get("name", ""),
                 "verified_by_id": actor.get("_id", ""),
@@ -702,6 +716,7 @@ def verify_or_reject_payment(cid: str, pid: str, actor: dict, approve: bool, rea
         for am in affected:
             recalculate_student_month_bill(cid, stu, am, persist=True)
 
+        adj_note = f" (adjusted from claimed ₹{claimed_amt:.2f})" if actual_amt != claimed_amt else ""
         db.mess_audit.insert_one({
             "_id": new_id("MAUD"),
             "college_id": cid,
@@ -711,7 +726,7 @@ def verify_or_reject_payment(cid: str, pid: str, actor: dict, approve: bool, rea
             "month": target_m,
             "date": current_day(),
             "action": "PAYMENT_VERIFIED",
-            "detail": f"Verified ₹{p.get('amount')} (TXN: {tx_id})",
+            "detail": f"Verified ₹{actual_amt:.2f}{adj_note} (TXN: {tx_id})",
             "old_status": "PENDING",
             "new_status": "VERIFIED",
             "by_id": actor.get("_id", ""),
@@ -721,7 +736,7 @@ def verify_or_reject_payment(cid: str, pid: str, actor: dict, approve: bool, rea
         notify(
             stu["_id"],
             "Mess Fee Payment Verified",
-            f"Your payment of ₹{float(p.get('amount', 0)):.2f} (TXN: {tx_id}) has been verified.",
+            f"Your payment of ₹{float(actual_amt):.2f}{adj_note} (TXN: {tx_id}) has been verified.",
             "success",
             college_id=cid,
         )
@@ -786,10 +801,36 @@ def get_college_billing_dashboard(cid: str, month: str | None = None) -> dict:
     partial_count = sum(1 for b in bills if b["status"] == "PARTIAL")
     pending_count = sum(1 for b in bills if b["status"] == "PENDING")
 
+    all_pays = sorted(
+        list(db.mess_payments.find({"college_id": cid})),
+        key=lambda x: x.get("payment_date") or "",
+        reverse=True,
+    )
     pending_verif_count = sum(
-        1 for p in db.mess_payments.find({"college_id": cid})
+        1 for p in all_pays
         if (p.get("verification_status") or "PENDING").upper() == "PENDING"
     )
+    pays_by_stu: dict[str, list[dict]] = {}
+    for p in all_pays:
+        pays_by_stu.setdefault(p.get("student_id") or "", []).append(p)
+
+    for b in bills:
+        spays = pays_by_stu.get(b["student_id"], [])
+        month_pays = [
+            p for p in spays
+            if p.get("billing_month") == m or any(a.get("month") == m for a in (p.get("allocations") or []))
+        ]
+        cand = month_pays or spays
+        verified_cand = [p for p in cand if (p.get("verification_status") or "").upper() == "VERIFIED"]
+        latest = verified_cand[0] if verified_cand else (cand[0] if cand else None)
+        b["latest_transaction_id"] = latest.get("transaction_id", "") if latest else ""
+        b["latest_payment_date"] = latest.get("payment_date", "") if latest else ""
+        b["latest_payment_status"] = (latest.get("verification_status") or "").upper() if latest else ""
+        b["latest_payment_amount"] = float(latest.get("amount", 0)) if latest else 0.0
+        b["payment_count"] = len(month_pays)
+        b["pending_verif_count"] = sum(
+            1 for p in spays if (p.get("verification_status") or "PENDING").upper() == "PENDING"
+        )
 
     months_set = {current_month(), m}
     for b in db.mess_bills.find({"college_id": cid}):

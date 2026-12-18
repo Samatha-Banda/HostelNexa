@@ -57,6 +57,12 @@ function fmt(d) {
   return dt.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
 }
 const chip = s => `<span class="chip c-${esc(String(s).replace(/ /g, '_'))}">${esc(String(s).replace(/_/g, ' '))}</span>`;
+function payStatusChip(status) {
+  const st = String(status || 'PENDING').toUpperCase();
+  if (st === 'VERIFIED') return '<span class="chip c-VERIFIED">VERIFIED</span>';
+  if (st === 'REJECTED') return '<span class="chip c-REJECTED">REJECTED</span>';
+  return '<span class="chip c-PENDING">PAYMENT VERIFICATION PENDING</span>';
+}
 const empty = t => `<div class="empty">${t}</div>`;
 const inr = n => {
   const num = Number(n || 0);
@@ -538,7 +544,16 @@ async function menuEditor() {
 function fillMenu() { const d = window._menu.find(x => x._id === v('mn_day')); if (d) ['breakfast', 'lunch', 'snacks', 'dinner'].forEach(k => $('#mn_' + k).value = d[k]); }
 async function saveMenu() { await act(() => api('/mess/menu', { method: 'POST', body: { day: v('mn_day'), breakfast: v('mn_breakfast'), lunch: v('mn_lunch'), snacks: v('mn_snacks'), dinner: v('mn_dinner') } }), 'Menu saved'); }
 const weekTable = m => `<table><tr><th>Day</th><th>Breakfast</th><th>Lunch</th><th>Snacks</th><th>Dinner</th></tr>${m.week.map(d => `<tr class="${d._id === m.today ? 'today' : ''}"><td>${d._id}</td><td>${esc(d.breakfast)}</td><td>${esc(d.lunch)}</td><td>${esc(d.snacks)}</td><td>${esc(d.dinner)}</td></tr>`).join('')}</table>`;
-const AFTER = { s_leave: () => initLeaveForm(), s_mess: () => { fillStars(); S.timer = setInterval(pollStudentMessUpdates, 8000); }, g_gate: () => gateLoad(), w_dash: () => { loadFeed(); S.timer = setInterval(loadFeed, 8000); }, w_mess: () => fillMenu(), m_menu: () => fillMenu() };
+const AFTER = {
+  s_leave: () => initLeaveForm(),
+  s_mess: () => { fillStars(); S.timer = setInterval(pollStudentMessUpdates, 8000); },
+  a_dash: () => { S.timer = setInterval(pollStaffMessUpdates, 10000); },
+  m_fee: () => { S.timer = setInterval(pollStaffMessUpdates, 10000); },
+  g_gate: () => gateLoad(),
+  w_dash: () => { loadFeed(); S.timer = setInterval(loadFeed, 8000); },
+  w_mess: () => fillMenu(),
+  m_menu: () => fillMenu(),
+};
 
 /* ---------- admin modals & actions ---------- */
 function openAddStudentModal(existing = null) {
@@ -672,8 +687,18 @@ async function delHostel(id) {
 const VIEWS = {
   /* College Admin Panel (matching Screenshots 2 & 3) */
   async a_dash() {
-    const info = await api('/admin/college');
+    const [info, dash, pays, reports] = await Promise.all([
+      api('/admin/college'),
+      api('/mess/billing/dashboard'),
+      api('/mess/payments'),
+      api('/mess/reports'),
+    ]);
     const col = info.college || S.college || {}, st = info.stats || {};
+    const msm = dash.summary || {};
+    const bills = dash.bills || [];
+    window._admMess = { dash, pays, reports, tab: window._admMessTab || 'summary' };
+    window._mfState = { month: dash.month, dash, pays, reports, tab: 'billing' };
+    const tab = window._admMess.tab;
     return `
       <div class="admin-hero">
         <div>
@@ -700,12 +725,61 @@ const VIEWS = {
       </div>
 
       <div class="card" style="background:linear-gradient(135deg,#FFFFFF 55%,#EFF6FF 100%)">
-        <div class="item-h" style="align-items:center">
+        <div class="item-h" style="align-items:center;margin-bottom:14px">
           <div>
-            <h3 style="margin:0">💳 College-Wide Mess Fee Summary</h3>
-            <div class="meta">Revenue: <b>${inr(st.mess_revenue)}</b> · Collected: <b style="color:#065F46">${inr(st.mess_collected)}</b> · Pending Dues: <b style="color:#B91C1C">${inr(st.mess_pending)}</b>${st.mess_verifications ? ` · <b>${st.mess_verifications}</b> pending payment verification(s)` : ''}</div>
+            <h3 style="margin:0">💳 College-Wide Mess Fee Summary (${esc(fmtMonth(dash.month))})</h3>
+            <div class="meta">Synchronized with Mess Incharge &amp; verified student payments${msm.pending_verifications ? ` · <b style="color:#B45309">${msm.pending_verifications} payment(s) awaiting verification</b>` : ''}</div>
           </div>
           <button type="button" class="btn blue sm" onclick="go('m_fee')">Open Mess Fee Management ›</button>
+        </div>
+
+        <div class="mess-kpi-grid" style="margin-bottom:14px">
+          <div class="mess-kpi pri"><div class="mess-kpi-top"><small>Total Mess Fee Generated</small></div><b>${inr(msm.total_revenue || 0)}</b><span>${msm.total_present_days || 0} present days billed</span></div>
+          <div class="mess-kpi ok"><div class="mess-kpi-top"><small>Total Amount Collected</small></div><b>${inr(msm.total_collected || 0)}</b><span>Verified UPI payments</span></div>
+          <div class="mess-kpi bad"><div class="mess-kpi-top"><small>Total Outstanding Dues</small></div><b>${inr(msm.total_pending_dues || 0)}</b><span>Remaining college balance</span></div>
+          <div class="mess-kpi ok"><div class="mess-kpi-top"><small>Fully Paid Students</small></div><b>${msm.paid_students || 0}</b><span>Status: PAID</span></div>
+          <div class="mess-kpi warn"><div class="mess-kpi-top"><small>Partially Paid Students</small></div><b>${msm.partial_students || 0}</b><span>Status: PARTIAL</span></div>
+          <div class="mess-kpi slate"><div class="mess-kpi-top"><small>Pending Payments</small></div><b>${msm.pending_students || 0}</b><span>${msm.pending_verifications || 0} verification pending</span></div>
+        </div>
+
+        <div class="tabs" id="admMessTabs" style="margin-bottom:12px">
+          <button type="button" data-t="summary" class="${tab === 'summary' ? 'on' : ''}" onclick="switchAdminMessTab('summary')">Overview</button>
+          <button type="button" data-t="students" class="${tab === 'students' ? 'on' : ''}" onclick="switchAdminMessTab('students')">Student Payment Records (${bills.length})</button>
+          <button type="button" data-t="txns" class="${tab === 'txns' ? 'on' : ''}" onclick="switchAdminMessTab('txns')">Transactions (${pays.length})${msm.pending_verifications ? ` · ${msm.pending_verifications} Pending` : ''}</button>
+          <button type="button" data-t="reports" class="${tab === 'reports' ? 'on' : ''}" onclick="switchAdminMessTab('reports')">Month-wise Reports (${reports.length})</button>
+        </div>
+
+        <div id="admTabSummary" class="${tab === 'summary' ? '' : 'hidden'}">
+          ${msm.pending_verifications > 0 ? `<div class="insight warn" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+            <span><b>${msm.pending_verifications}</b> student UPI transaction(s) are <b>PAYMENT VERIFICATION PENDING</b>. Verify to credit student balances immediately.</span>
+            <button type="button" class="btn sun sm" onclick="switchAdminMessTab('txns')">Review Transactions</button>
+          </div>` : `<div class="meta">All submitted payments are up to date. Switch tabs above to inspect student-wise payment records or month-wise reports.</div>`}
+        </div>
+
+        <div id="admTabStudents" class="${tab === 'students' ? '' : 'hidden'}">
+          <div style="overflow:auto">${renderMessBillingTable(bills)}</div>
+        </div>
+
+        <div id="admTabTxns" class="${tab === 'txns' ? '' : 'hidden'}">
+          <div style="overflow:auto">${renderMessPaymentTable(pays)}</div>
+        </div>
+
+        <div id="admTabReports" class="${tab === 'reports' ? '' : 'hidden'}">
+          <div style="overflow:auto">
+            <table>
+              <tr><th>Month</th><th>Students</th><th>Present Days</th><th>Mess Fee Generated</th><th>Amount Collected</th><th>Outstanding Dues</th><th>Paid / Partial / Pending</th><th>CSV</th></tr>
+              ${(reports || []).map(r => `<tr>
+                <td><b>${esc(fmtMonth(r.month))}</b><div class="meta">${esc(r.month)}</div></td>
+                <td>${r.total_students}</td>
+                <td>${r.total_present_days}</td>
+                <td><b>${inr(r.total_revenue)}</b></td>
+                <td style="color:#065F46"><b>${inr(r.total_collected)}</b></td>
+                <td style="color:${r.total_pending_dues > 0 ? '#B91C1C' : '#065F46'}"><b>${inr(r.total_pending_dues)}</b></td>
+                <td><span class="chip c-APPROVED">${r.paid_students}</span> <span class="chip c-PARTIAL">${r.partial_students}</span> <span class="chip c-PENDING">${r.pending_students}</span></td>
+                <td><button type="button" class="btn ghost sm" onclick="downloadMessCsv('${esc(r.month)}')">⬇ CSV</button></td>
+              </tr>`).join('') || '<tr><td colspan=8>No monthly reports yet</td></tr>'}
+            </table>
+          </div>
         </div>
       </div>
 
@@ -983,7 +1057,7 @@ const VIEWS = {
         <div class="card">
           <div class="item-h" style="align-items:center;margin-bottom:10px">
             <div><h3 style="margin:0">Monthly Mess Statement</h3><div class="meta">${esc(fmtMonth(bill.month))}</div></div>
-            ${chip(bill.status || 'PAID')}
+            <div style="display:flex;gap:6px;flex-wrap:wrap">${chip(bill.status || 'PAID')}${bill.pending_verification > 0 ? payStatusChip('PENDING') : ''}</div>
           </div>
           <div class="bill-ledger">
             <div class="bill-row"><span>Total Present Days</span><b>${bill.present_days || 0} days</b></div>
@@ -991,14 +1065,14 @@ const VIEWS = {
             <div class="bill-row"><span>Total Monthly Bill</span><b>${inr(bill.total_mess_fee || 0)}</b></div>
             <div class="bill-row"><span>Amount Paid (Verified)</span><b style="color:#059669">${inr(bill.amount_paid || 0)}</b></div>
             ${bill.advance_credit > 0 ? `<div class="bill-row"><span>Advance / Credit Balance</span><b style="color:#059669">+${inr(bill.advance_credit)}</b></div>` : ''}
-            ${bill.pending_verification > 0 ? `<div class="bill-row"><span>Submitted (Pending Verification)</span><b style="color:#D97706">${inr(bill.pending_verification)}</b></div>` : ''}
+            ${bill.pending_verification > 0 ? `<div class="bill-row"><span>Submitted (Awaiting Verification)</span><b style="color:#D97706">${inr(bill.pending_verification)}</b></div>` : ''}
             ${bill.previous_dues > 0 ? `<div class="bill-row"><span>Previous Unpaid Dues <small class="meta">(${prevList.map(x => `${esc(fmtMonth(x.month))}: ${inr(x.pending)}`).join(', ')})</small></span><b style="color:#D97706">${inr(bill.previous_dues)}</b></div>` : ''}
             <div class="bill-total-bar">
               <span>Pending Balance</span>
               <b style="color:${bill.pending_amount > 0 ? '#DC2626' : '#059669'}">${inr(bill.pending_amount || 0)}</b>
             </div>
           </div>
-          ${bill.pending_verification > 0 ? `<div class="insight warn" style="margin-top:12px"><b>${inr(bill.pending_verification)}</b> submitted and awaiting Mess Incharge verification (PENDING). Once verified, your paid amount and balance update automatically.</div>` : ''}
+          ${bill.pending_verification > 0 ? `<div class="insight warn" style="margin-top:12px"><b>${inr(bill.pending_verification)}</b> submitted — status: <b>PAYMENT VERIFICATION PENDING</b>. Once Mess Incharge verifies your Transaction ID, your paid amount and balance update automatically.</div>` : ''}
           <div class="actions" style="justify-content:space-between;align-items:center;padding-top:6px">
             <span class="meta">${bill.pending_amount > 0 ? 'Use Pay Mess Fee to scan Mess UPI QR.' : 'You can also pay an advance/custom amount via Pay Mess Fee.'}</span>
             <button type="button" class="btn ${bill.pending_amount > 0 ? 'blue' : 'ghost'} sm" onclick="openPayMessModal()">${bill.pending_amount > 0 ? 'Pay Now' : 'Pay Custom / Advance'}</button>
@@ -1057,11 +1131,11 @@ const VIEWS = {
             <table>
               <tr><th>Date</th><th>Month</th><th>Amount</th><th>Transaction ID</th><th>Status</th></tr>
               ${pays.map(p => `<tr>
-                <td>${fmt(p.payment_date)}</td>
+                <td>${fmt(p.payment_date)}${p.verified_at ? `<div class="meta">Verified ${fmt(p.verified_at)}</div>` : ''}</td>
                 <td>${esc(p.billing_month)}</td>
                 <td><b>${inr(p.amount)}</b></td>
                 <td><code>${esc(p.transaction_id)}</code>${p.rejection_reason ? `<div class="meta" style="color:#B91C1C">${esc(p.rejection_reason)}</div>` : ''}</td>
-                <td>${chip(p.verification_status === 'VERIFIED' ? 'APPROVED' : p.verification_status)}</td>
+                <td>${payStatusChip(p.verification_status || 'PENDING')}</td>
               </tr>`).join('') || '<tr><td colspan=5>No payments submitted yet</td></tr>'}
             </table>
           </div>
@@ -1173,7 +1247,10 @@ const VIEWS = {
   },
 
   async m_att() {
-    const t = await api('/mess/attendance/today');
+    const [t, pendPays] = await Promise.all([
+      api('/mess/attendance/today'),
+      api('/mess/payments?status=PENDING').catch(() => []),
+    ]);
     const todayIso = todayIstDate();
     return `
     <div class="card" style="background:linear-gradient(135deg,#FFFFFF 55%,#EFF6FF 100%)">
@@ -1185,6 +1262,10 @@ const VIEWS = {
         <button type="button" class="btn blue sm" onclick="go('m_fee')">💳 Open Mess Fee Management ›</button>
       </div>
     </div>
+    ${(pendPays && pendPays.length) ? `<div class="insight warn" style="margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <span><b>${pendPays.length}</b> student UPI payment(s) are <b>PAYMENT VERIFICATION PENDING</b>. Review &amp; verify to update student bills.</span>
+      <button type="button" class="btn sun sm" onclick="window._mfTab='verify';go('m_fee')">Verify Payments (${pendPays.length}) ›</button>
+    </div>` : ''}
     <div class="cols">
       <div class="card"><h3>Mark attendance (Manual)</h3>
         <div class="row">
@@ -1269,7 +1350,7 @@ const VIEWS = {
             <select id="mfBlock" onchange="filterMessBilling()"><option value="">All Blocks</option>${(flt.blocks || []).map(x => `<option>${esc(x)}</option>`).join('')}</select>
             <select id="mfRoom" onchange="filterMessBilling()"><option value="">All Rooms</option>${(flt.rooms || []).map(x => `<option>${esc(x)}</option>`).join('')}</select>
             <select id="mfDept" onchange="filterMessBilling()"><option value="">All Departments</option>${(flt.departments || []).map(x => `<option>${esc(x)}</option>`).join('')}</select>
-            <select id="mfStatus" onchange="filterMessBilling()"><option value="">All Statuses</option><option value="PAID">Paid</option><option value="PARTIAL">Partial</option><option value="PENDING">Pending</option></select>
+            <select id="mfStatus" onchange="filterMessBilling()"><option value="">All Statuses</option><option value="PAID">Paid</option><option value="PARTIAL">Partial</option><option value="PENDING">Pending</option><option value="AWAITING_VERIF">Payment Verification Pending</option></select>
           </div>
           <div style="overflow:auto" id="mfBillingTableWrap">${renderMessBillingTable(dash.bills || [])}</div>
         </div>
@@ -1927,6 +2008,7 @@ async function openMyQrModal() {
     </div>
     <div style="margin-bottom:10px"><span class="qr-status-pill" id="qrStatusPill">● Active · Valid for Gate &amp; Mess</span></div>
     <div class="meta" id="qrCampusMeta">Show this QR to the Watchman (Gate) or Mess Incharge (Meals).</div>
+    <div class="meta" style="margin-top:4px;font-size:.76rem">Active Site: <b>${esc(location.host)}</b> (Scanner must be on the same site)</div>
     <div class="actions" style="justify-content:center;margin-top:16px">
       <button type="button" class="btn ghost sm" onclick="refreshMyQr()">↻ Refresh Now</button>
       <button type="button" class="btn ghost sm" onclick="copyQrToken()">📋 Copy Code</button>
@@ -2046,7 +2128,7 @@ function openQrScannerModal(mode) {
   modal(`<div>
     <div class="qr-modal-head" style="text-align:left">
       <h3>${isMess ? '🍛 Mess QR Scanner' : '🚪 Gate Security QR Scanner'}</h3>
-      <div class="qr-stu">${isMess ? 'Select meal & scan student QR to mark attendance' : 'Scan student QR to record EXIT / RETURN'}</div>
+      <div class="qr-stu">${isMess ? 'Select meal & scan student QR to mark attendance' : 'Scan student QR to record EXIT / RETURN'} · Site: <b>${esc(location.host)}</b></div>
     </div>
     ${isMess ? `<label style="margin-top:0">Select Meal *</label>
       <select id="scanMeal">
@@ -2059,6 +2141,7 @@ function openQrScannerModal(mode) {
       <button type="button" class="btn blue" id="btnStartCam" onclick="startQrCamera()">📷 Start Camera</button>
       <button type="button" class="btn ghost" onclick="stopQrScanner()">Stop Camera</button>
       <label class="btn ghost sm" style="margin:0;cursor:pointer">🖼️ Scan Image<input type="file" accept="image/*" style="display:none" onchange="scanQrImageFile(this)"></label>
+      <label class="btn ghost sm" style="margin:0;cursor:pointer">📸 Take Photo<input type="file" accept="image/*" capture="environment" style="display:none" onchange="scanQrImageFile(this)"></label>
     </div>
     <div class="scan-stage">
       <video id="scanVideo" playsinline muted></video>
@@ -2583,7 +2666,7 @@ function openPayMessModal() {
     </div>
     <div class="row">
       <div>
-        <label>Payment Screenshot (optional)</label>
+        <label>Payment Screenshot * (UTR &amp; Paid Amount)</label>
         <input id="pm_proof" type="file" accept="image/*">
       </div>
       <div>
@@ -2591,7 +2674,7 @@ function openPayMessModal() {
         <input id="pm_notes" placeholder="PhonePe / GPay / Paytm">
       </div>
     </div>
-    <div class="insight warn" style="margin-top:10px">Submitted payments stay <b>PENDING</b> until verified by your Mess Incharge, then your Mess Bill updates automatically.</div>
+    <div class="insight warn" style="margin-top:10px"><b>Important:</b> Submitted payments stay <b>PAYMENT VERIFICATION PENDING</b>. Your Mess Bill updates only after Mess Incharge verifies the UTR and exact bank amount received.</div>
     <div class="actions" style="justify-content:flex-end">
       <button type="button" class="btn ghost" onclick="closeModal()">Cancel</button>
       <button type="button" class="btn blue" id="pmSubmitBtn" onclick="submitStudentMessPayment()">Submit Payment</button>
@@ -2654,8 +2737,49 @@ async function pollStudentMessUpdates() {
       || pb.pending_amount !== nb.pending_amount
       || pb.pending_verification !== nb.pending_verification
       || pb.status !== nb.status
-      || (prev.payments || []).length !== (next.payments || []).length;
+      || (prev.payments || []).map(p => `${p._id}:${p.verification_status}`).join('|') !== (next.payments || []).map(p => `${p._id}:${p.verification_status}`).join('|');
     if (changed && S.view === 's_mess') go('s_mess', next.month);
+  } catch { }
+}
+
+function switchAdminMessTab(tab) {
+  window._admMessTab = tab;
+  if (window._admMess) window._admMess.tab = tab;
+  document.querySelectorAll('#admMessTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
+  ['summary', 'students', 'txns', 'reports'].forEach(t => {
+    const el = $('#admTab' + t[0].toUpperCase() + t.slice(1));
+    if (el) el.classList.toggle('hidden', t !== tab);
+  });
+}
+
+async function pollStaffMessUpdates() {
+  if (!['a_dash', 'm_fee'].includes(S.view)) return;
+  if ($('#modal-root') && $('#modal-root').innerHTML.trim()) return;
+  const ae = document.activeElement;
+  if (ae && ae.closest && ae.closest('#main') && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ae.tagName)) return;
+  try {
+    const m = (S.view === 'm_fee' && window._mfState && window._mfState.month) ? window._mfState.month : '';
+    const mq = m ? '?month=' + encodeURIComponent(m) : '';
+    const [dash, pays] = await Promise.all([
+      api('/mess/billing/dashboard' + mq),
+      api('/mess/payments' + mq),
+    ]);
+    const prevDash = (S.view === 'a_dash' ? (window._admMess && window._admMess.dash) : (window._mfState && window._mfState.dash)) || {};
+    const prevPays = (S.view === 'a_dash' ? (window._admMess && window._admMess.pays) : (window._mfState && window._mfState.pays)) || [];
+    const ps = prevDash.summary || {}, ns = dash.summary || {};
+    const paySig = arr => (arr || []).map(p => `${p._id}:${p.verification_status}`).join('|');
+    const changed = ps.total_revenue !== ns.total_revenue
+      || ps.total_collected !== ns.total_collected
+      || ps.total_pending_dues !== ns.total_pending_dues
+      || ps.paid_students !== ns.paid_students
+      || ps.partial_students !== ns.partial_students
+      || ps.pending_students !== ns.pending_students
+      || ps.pending_verifications !== ns.pending_verifications
+      || paySig(prevPays) !== paySig(pays);
+    if (changed) {
+      if (S.view === 'a_dash') go('a_dash');
+      else if (S.view === 'm_fee') go('m_fee', m);
+    }
   } catch { }
 }
 
@@ -2663,15 +2787,20 @@ async function submitStudentMessPayment() {
   const ov = window._stuMessData;
   if (!ov) return;
   const btn = $('#pmSubmitBtn');
-  const tx = v('pm_tx').trim();
+  const tx = v('pm_tx').replace(/\s+/g, '').toUpperCase();
   const amt = parseFloat(v('pm_amt'));
   if (!amt || amt <= 0) return toast('Enter a valid payment amount', 'err');
-  if (!tx || tx.length < 6) return toast('Enter your UPI Transaction ID / UTR (min 6 characters)', 'err');
+  if (!/^(?:\d{12}|T\d{18,26}|(?:UTR|UPI|AXL|YBL|IBL|OK|SBI|HDFC|ICICI)[A-Z0-9]{9,24})$/.test(tx)
+      || ['012345678901', '123456789012', '987654321098'].includes(tx)
+      || new Set(tx).size < 4) {
+    return toast('Enter a valid 12-digit UPI UTR / Ref No. (e.g. 435219876543) from your payment receipt', 'err');
+  }
 
   const cb = $('#pm_inc_prev');
   const includePrev = cb ? (cb.type === 'checkbox' ? cb.checked : true) : true;
   let proof = '';
   const f = ($('#pm_proof') && $('#pm_proof').files) ? $('#pm_proof').files[0] : null;
+  if (!f) return toast('Please upload your UPI payment screenshot showing UTR and paid amount', 'err');
   if (f) {
     try { proof = await readImageDataUrl(f); }
     catch (e) { return toast(e.message, 'err'); }
@@ -2699,7 +2828,7 @@ function renderMessBillingTable(list) {
   return `<table>
     <tr>
       <th>Student Name</th><th>Roll Number</th><th>Department</th><th>Hostel</th><th>Room</th>
-      <th>Present Days</th><th>Daily Fee</th><th>Total Bill</th><th>Amount Paid</th><th>Pending Due</th><th>Payment Status</th><th>Details</th>
+      <th>Present Days</th><th>Daily Fee</th><th>Total Bill</th><th>Amount Paid</th><th>Pending Due</th><th>Transaction ID</th><th>Payment Date</th><th>Payment Status</th><th>Details</th>
     </tr>
     ${(list || []).map(b => `<tr class="mf-row" onclick="openStaffStudentBillModal('${esc(b.student_id)}')">
       <td><b>${esc(b.student_name)}</b></td>
@@ -2712,9 +2841,11 @@ function renderMessBillingTable(list) {
       <td><b>${inr(b.total_mess_fee)}</b></td>
       <td style="color:#065F46">${inr(b.amount_paid)}</td>
       <td style="color:${b.pending_amount > 0 ? '#B91C1C' : '#065F46'}"><b>${inr(b.pending_amount)}</b>${b.previous_dues > 0 ? `<div class="meta">Prev: ${inr(b.previous_dues)}</div>` : ''}</td>
-      <td>${chip(b.status)}</td>
+      <td>${b.latest_transaction_id ? `<code>${esc(b.latest_transaction_id)}</code>` : '<span class="meta">-</span>'}</td>
+      <td>${b.latest_payment_date ? fmt(b.latest_payment_date) : '<span class="meta">-</span>'}</td>
+      <td>${chip(b.status)}${b.pending_verification > 0 ? `<div style="margin-top:4px">${payStatusChip('PENDING')}</div>` : ''}</td>
       <td><button type="button" class="btn ghost sm" onclick="event.stopPropagation();openStaffStudentBillModal('${esc(b.student_id)}')">View</button></td>
-    </tr>`).join('') || '<tr><td colspan=12>No matching student billing records</td></tr>'}
+    </tr>`).join('') || '<tr><td colspan=14>No matching student billing records</td></tr>'}
   </table>`;
 }
 
@@ -2724,12 +2855,13 @@ function filterMessBilling() {
   const q = v('mfSearch').toLowerCase().trim();
   const ho = v('mfHostel'), bl = v('mfBlock'), rm = v('mfRoom'), dp = v('mfDept'), ps = v('mfStatus');
   const rows = (st.dash.bills || []).filter(b => {
-    if (q && !`${b.student_name} ${b.roll}`.toLowerCase().includes(q)) return false;
+    if (q && !`${b.student_name} ${b.roll} ${b.latest_transaction_id || ''}`.toLowerCase().includes(q)) return false;
     if (ho && b.hostel !== ho) return false;
     if (bl && b.block !== bl) return false;
     if (rm && b.room !== rm) return false;
     if (dp && b.department !== dp) return false;
-    if (ps && b.status !== ps) return false;
+    if (ps === 'AWAITING_VERIF') { if (!(b.pending_verification > 0)) return false; }
+    else if (ps && b.status !== ps) return false;
     return true;
   });
   const wrap = $('#mfBillingTableWrap');
@@ -2745,17 +2877,16 @@ function renderMessPaymentTable(list) {
         <td><b>${esc(p.student_name)}</b></td>
         <td><code>${esc(p.roll || '-')}</code></td>
         <td><code>${esc(p.transaction_id)}</code></td>
-        <td><b>${inr(p.amount)}</b></td>
+        <td><b>${inr(p.amount)}</b>${p.amount_adjusted && p.submitted_amount ? `<div class="meta">Claimed: ${inr(p.submitted_amount)}</div>` : ''}</td>
         <td>${fmt(p.payment_date)}</td>
         <td>${esc(fmtMonth(p.billing_month))}</td>
         <td>${p.proof_image ? `<button type="button" class="btn ghost sm" onclick="viewMessPaymentModal('${esc(p._id)}')">🖼 View Proof</button>` : '<span class="meta">None</span>'}</td>
-        <td>${chip(vst === 'VERIFIED' ? 'APPROVED' : vst)}</td>
+        <td>${payStatusChip(vst)}</td>
         <td style="white-space:nowrap">
-          <button type="button" class="btn ghost sm" onclick="viewMessPaymentModal('${esc(p._id)}')">Details</button>
           ${vst === 'PENDING' ? `
-            <button type="button" class="btn mint sm" onclick="verifyMessPayment('${esc(p._id)}', true)">Verify</button>
+            <button type="button" class="btn blue sm" onclick="viewMessPaymentModal('${esc(p._id)}')">Review &amp; Verify</button>
             <button type="button" class="btn red sm" onclick="verifyMessPayment('${esc(p._id)}', false)">Reject</button>
-          ` : ''}
+          ` : `<button type="button" class="btn ghost sm" onclick="viewMessPaymentModal('${esc(p._id)}')">Details</button>`}
         </td>
       </tr>`;
     }).join('') || '<tr><td colspan=9>No payment transactions found</td></tr>'}
@@ -2776,7 +2907,8 @@ function filterMessPayments() {
 }
 
 function viewMessPaymentModal(pid) {
-  const p = ((window._mfState && window._mfState.pays) || []).find(x => x._id === pid);
+  const p = ((window._mfState && window._mfState.pays) || []).find(x => x._id === pid)
+    || ((window._admMess && window._admMess.pays) || []).find(x => x._id === pid);
   if (!p) return;
   const vst = (p.verification_status || 'PENDING').toUpperCase();
   modal(`<h3>Payment Transaction Details</h3>
@@ -2784,18 +2916,30 @@ function viewMessPaymentModal(pid) {
       <div><span>Student</span><b>${esc(p.student_name)} (${esc(p.roll || '-')})</b></div>
       <div><span>Billing Month</span><b>${esc(fmtMonth(p.billing_month))} (${esc(p.billing_month)})</b></div>
       <div><span>Transaction ID</span><code>${esc(p.transaction_id)}</code></div>
-      <div><span>Amount</span><b>${inr(p.amount)}</b></div>
+      <div><span>${p.amount_adjusted ? 'Verified Bank Amount' : 'Submitted Amount'}</span><b>${inr(p.amount)}</b></div>
+      ${p.amount_adjusted && p.submitted_amount ? `<div><span>Originally Claimed</span><span>${inr(p.submitted_amount)}</span></div>` : ''}
       <div><span>Submitted</span><span>${fmt(p.payment_date)}</span></div>
-      <div><span>Verification Status</span>${chip(vst === 'VERIFIED' ? 'APPROVED' : vst)}</div>
+      <div><span>Verification Status</span>${payStatusChip(vst)}</div>
       ${p.verified_by ? `<div><span>Processed By</span><span>${esc(p.verified_by)} · ${fmt(p.verified_at)}</span></div>` : ''}
       ${p.notes ? `<div><span>Notes</span><span>${esc(p.notes)}</span></div>` : ''}
       ${p.rejection_reason ? `<div><span>Rejection Reason</span><span style="color:#B91C1C">${esc(p.rejection_reason)}</span></div>` : ''}
     </div>
-    ${p.proof_image ? `<div style="margin-top:12px;text-align:center"><img src="${p.proof_image}" alt="Payment Proof" style="max-width:100%;max-height:280px;border-radius:12px;border:1px solid var(--line)"></div>` : ''}
+    ${p.proof_image ? `<div style="margin-top:12px;text-align:center"><img src="${p.proof_image}" alt="Payment Proof" style="max-width:100%;max-height:280px;border-radius:12px;border:1px solid var(--line)"></div>` : `<div class="insight warn" style="margin-top:10px">No payment screenshot uploaded. Check your bank/UPI app carefully before approving.</div>`}
+    ${vst === 'PENDING' ? `
+      <div class="item" style="margin-top:12px;background:#F8FAFC">
+        <label style="margin-top:0">Actual Amount Received in PhonePe / Bank (₹) *</label>
+        <input id="mv_actual_amt" type="number" step="0.01" min="1" max="100000" value="${esc(p.amount)}">
+        <div class="meta">If student paid ₹1 on PhonePe but typed ₹110, enter <b>1</b> here (or click Reject).</div>
+        <label class="pay-check" style="margin-top:10px">
+          <input type="checkbox" id="mv_confirm">
+          <span>I verified UTR <b>${esc(p.transaction_id)}</b> &amp; the actual amount received in PhonePe / Bank.</span>
+        </label>
+      </div>
+    ` : ''}
     <div class="actions" style="justify-content:flex-end">
       ${vst === 'PENDING' ? `
-        <button type="button" class="btn red sm" onclick="verifyMessPayment('${esc(p._id)}', false, true)">Reject Payment</button>
-        <button type="button" class="btn mint sm" onclick="verifyMessPayment('${esc(p._id)}', true, true)">Verify Payment</button>
+        <button type="button" class="btn red sm" onclick="verifyMessPayment('${esc(p._id)}', false, true)">Reject (Mismatch / Invalid)</button>
+        <button type="button" class="btn mint sm" onclick="verifyMessPayment('${esc(p._id)}', true, true)">Approve &amp; Credit Amount</button>
       ` : ''}
       <button type="button" class="btn ghost" onclick="closeModal()">Close</button>
     </div>`);
@@ -2803,16 +2947,34 @@ function viewMessPaymentModal(pid) {
 
 async function verifyMessPayment(pid, approve, fromModal = false) {
   let reason = '';
-  if (!approve) {
-    const inp = prompt('Reason for rejecting this payment (optional):');
+  let verifiedAmount = null;
+  if (approve) {
+    if (fromModal) {
+      const cb = $('#mv_confirm');
+      if (cb && !cb.checked) return toast('Confirm you verified the UTR & actual received amount in your UPI/bank app first', 'err');
+      const amtEl = $('#mv_actual_amt');
+      if (amtEl) {
+        verifiedAmount = parseFloat(amtEl.value);
+        if (!verifiedAmount || verifiedAmount <= 0) return toast('Enter the actual received bank amount (> ₹0)', 'err');
+      }
+    }
+  } else {
+    const inp = prompt('Reason for rejecting this payment (e.g., Wrong UTR / Amount mismatch):');
     if (inp === null) return;
     reason = inp.trim();
   }
-  const r = await act(() => api(`/mess/payments/${pid}/verify`, { method: 'POST', body: { approve, reason } }), approve ? 'Payment verified and student bill updated' : 'Payment rejected');
+  const body = { approve, reason };
+  if (approve && verifiedAmount !== null) body.verified_amount = verifiedAmount;
+  const r = await act(() => api(`/mess/payments/${pid}/verify`, { method: 'POST', body }), approve ? 'Payment verified and actual amount credited' : 'Payment rejected');
   if (r) {
     if (fromModal) closeModal();
-    window._mfTab = 'verify';
-    go('m_fee', (window._mfState && window._mfState.month) || '');
+    if (S.view === 'a_dash') {
+      window._admMessTab = 'txns';
+      go('a_dash');
+    } else {
+      window._mfTab = 'verify';
+      go('m_fee', (window._mfState && window._mfState.month) || '');
+    }
   }
 }
 
@@ -2861,7 +3023,7 @@ async function openStaffStudentBillModal(studentId, monthOverride = '') {
     <div style="max-height:150px;overflow:auto">
       <table>
         <tr><th>Date</th><th>Month</th><th>Amount</th><th>TXN ID</th><th>Status</th></tr>
-        ${(d.payments || []).map(p => `<tr><td>${fmt(p.payment_date)}</td><td>${esc(p.billing_month)}</td><td>${inr(p.amount)}</td><td><code>${esc(p.transaction_id)}</code></td><td>${chip(p.verification_status === 'VERIFIED' ? 'APPROVED' : p.verification_status)}</td></tr>`).join('') || '<tr><td colspan=5>No payments yet</td></tr>'}
+        ${(d.payments || []).map(p => `<tr><td>${fmt(p.payment_date)}</td><td>${esc(p.billing_month)}</td><td>${inr(p.amount)}</td><td><code>${esc(p.transaction_id)}</code></td><td>${payStatusChip(p.verification_status || 'PENDING')}</td></tr>`).join('') || '<tr><td colspan=5>No payments yet</td></tr>'}
       </table>
     </div>
 
@@ -2885,6 +3047,7 @@ async function staffUpdateDailyAtt(studentId) {
   if (r) {
     await openStaffStudentBillModal(studentId, (v('sd_date') || '').slice(0, 7));
     if (S.view === 'm_fee') go('m_fee', (window._mfState && window._mfState.month) || '');
+    else if (S.view === 'a_dash') go('a_dash');
   }
 }
 
@@ -2896,6 +3059,7 @@ async function staffQuickToggleDate(studentId, date, newStatus) {
   if (r) {
     await openStaffStudentBillModal(studentId, date.slice(0, 7));
     if (S.view === 'm_fee') go('m_fee', (window._mfState && window._mfState.month) || '');
+    else if (S.view === 'a_dash') go('a_dash');
   }
 }
 

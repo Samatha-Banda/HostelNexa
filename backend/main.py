@@ -264,6 +264,7 @@ class MessPaymentSubmitIn(BaseModel):
 class MessPaymentVerifyIn(BaseModel):
     approve: bool
     reason: str = ""
+    verified_amount: Optional[float] = None
 
 
 class QrScanIn(BaseModel):
@@ -652,6 +653,10 @@ def admin_college(u=Depends(require(*ADMIN))):
             "mess_collected": mess_dash["summary"]["total_collected"],
             "mess_pending": mess_dash["summary"]["total_pending_dues"],
             "mess_verifications": mess_dash["summary"]["pending_verifications"],
+            "mess_paid_students": mess_dash["summary"]["paid_students"],
+            "mess_partial_students": mess_dash["summary"]["partial_students"],
+            "mess_pending_students": mess_dash["summary"]["pending_students"],
+            "mess_present_today": mess_dash["summary"]["present_today"],
         },
     }
 
@@ -1415,7 +1420,7 @@ def mess_list_payments(status: str = "", month: str = "", u=Depends(_require_mes
 @app.post("/api/mess/payments/{pid}/verify")
 def mess_verify_payment(pid: str, b: MessPaymentVerifyIn, u=Depends(_require_mess_admin)):
     try:
-        return MB.verify_or_reject_payment(u["college_id"], pid, u, b.approve, b.reason)
+        return MB.verify_or_reject_payment(u["college_id"], pid, u, b.approve, b.reason, b.verified_amount)
     except PermissionError as e:
         raise HTTPException(403, str(e))
     except ValueError as e:
