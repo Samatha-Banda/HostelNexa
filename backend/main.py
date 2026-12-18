@@ -13,13 +13,13 @@ load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
 from datetime import datetime, timedelta
 from contextlib import asynccontextmanager
 from typing import Optional
-from fastapi import FastAPI, Depends, HTTPException, Request
+from fastapi import FastAPI, Depends, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 import db as dbm
 from db import db, new_id
-import auth, agent, ai, seed
+import auth, agent, ai, seed, mess_billing as MB, time_sync as TS
 import validators as V
 from auth import current_user, require, public
 from notify import notify, notify_role, send_email, now_iso, smtp_ready, sms_ready
@@ -27,6 +27,8 @@ from notify import notify, notify_role, send_email, now_iso, smtp_ready, sms_rea
 
 @asynccontextmanager
 async def lifespan(app):
+    TS.sync_time(force=True)
+    TS.start_sync_loop()
     seed.seed(); agent.start_scheduler()
     yield
 
@@ -166,6 +168,28 @@ class LeaveIn(BaseModel):
     to_dt: str
     destination: str
     reason: str
+    leave_type: str = "Home Leave"
+    leave_category: str = "Overnight Leave"
+    detailed_explanation: str = ""
+    contact_number: str = ""
+    emergency_contact: str = ""
+    supporting_doc: str = ""
+    supporting_doc_name: str = ""
+
+
+class LeaveAssistIn(BaseModel):
+    leave_type: str = "Home Leave"
+    leave_category: str = "Overnight Leave"
+    from_dt: str = ""
+    to_dt: str = ""
+    destination: str = ""
+    reason: str = ""
+    detailed_explanation: str = ""
+    contact_number: str = ""
+    emergency_contact: str = ""
+    supporting_doc_name: str = ""
+    has_supporting_doc: bool = False
+    polish_only: bool = False
 
 
 class Decision(BaseModel):
@@ -205,6 +229,41 @@ class FeedbackIn(BaseModel):
 class AttIn(BaseModel):
     roll: str
     meal: str
+    status: str = "PRESENT"
+    date: str = ""
+
+
+class DailyAttIn(BaseModel):
+    student_id: str = ""
+    roll: str = ""
+    date: str = ""
+    status: str
+    meal: str = "daily"
+    reason: str = ""
+
+
+class MessSettingsIn(BaseModel):
+    upi_id: str = ""
+    payee_name: str = ""
+    qr_image: Optional[str] = None
+    daily_fee: float = 110.0
+    partial_payments_enabled: bool = True
+    payment_instructions: str = ""
+
+
+class MessPaymentSubmitIn(BaseModel):
+    billing_month: str = ""
+    amount: float
+    transaction_id: str
+    include_previous_dues: bool = True
+    payment_method: str = "UPI QR"
+    notes: str = ""
+    proof_image: str = ""
+
+
+class MessPaymentVerifyIn(BaseModel):
+    approve: bool
+    reason: str = ""
 
 
 class QrScanIn(BaseModel):
@@ -425,7 +484,7 @@ def forgot_password(b: ForgotPasswordIn, request: Request):
         raise HTTPException(400, "Your student account is not activated yet. Please use Student join first.")
 
     token = secrets.token_urlsafe(24)
-    expires = (datetime.now() + timedelta(minutes=30)).isoformat(timespec="seconds")
+    expires = (TS.now_ist() + timedelta(minutes=30)).isoformat(timespec="seconds")
     db.users.update_one({"_id": u["_id"]}, {"$set": {"reset_token": token, "reset_expires": expires}})
 
     link = f"{agent.public_base(str(request.base_url))}/reset-password.html?t={token}"
@@ -517,7 +576,16 @@ def update_me(b: Profile, u=Depends(current_user)):
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "database": dbm.DB_MODE, "llm": bool(ai.KEY), "email": smtp_ready(), "sms": sms_ready()}
+    return {
+        "ok": True, "database": dbm.DB_MODE, "llm": bool(ai.KEY),
+        "email": smtp_ready(), "sms": sms_ready(), "time": TS.time_payload(),
+    }
+
+
+@app.get("/api/time")
+def get_server_time():
+    TS.sync_time()
+    return TS.time_payload()
 
 
 # ---------------- admin: college, students, csv, staff, hostels ----------------
@@ -571,6 +639,7 @@ def _build_student_doc(data: dict, col: dict):
 def admin_college(u=Depends(require(*ADMIN))):
     cid = u["college_id"]
     col = college_of(u)
+    mess_dash = MB.get_college_billing_dashboard(cid, MB.current_month())
     return {
         "college": col,
         "stats": {
@@ -579,6 +648,10 @@ def admin_college(u=Depends(require(*ADMIN))):
             "hostels": db.hostels.count_documents({"college_id": cid}),
             "pending_leaves": db.leaves.count_documents({"college_id": cid, "status": "PENDING_WARDEN"}),
             "open_complaints": db.complaints.count_documents({"college_id": cid, "status": {"$ne": "Resolved"}}),
+            "mess_revenue": mess_dash["summary"]["total_revenue"],
+            "mess_collected": mess_dash["summary"]["total_collected"],
+            "mess_pending": mess_dash["summary"]["total_pending_dues"],
+            "mess_verifications": mess_dash["summary"]["pending_verifications"],
         },
     }
 
@@ -770,7 +843,7 @@ def stats(u=Depends(current_user)):
         "students": db.users.count_documents({"college_id": cid, "role": "student"}),
         "wardens": db.users.count_documents({"college_id": cid, "role": "warden"}),
         "pending_ext": db.extensions.count_documents({"college_id": cid, "status": "PENDING"}),
-        "today_meals": db.mess_attendance.count_documents({"college_id": cid, "date": datetime.now().strftime("%Y-%m-%d")}),
+        "today_meals": db.mess_attendance.count_documents({"college_id": cid, "date": TS.today_str()}),
     }
 
 
@@ -966,7 +1039,7 @@ DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sun
 def menu(u=Depends(current_user)):
     cid = u.get("college_id")
     m = {(d.get("day") or d["_id"]): {**d, "_id": d.get("day") or d["_id"]} for d in db.menus.find({"college_id": cid})}
-    return {"today": datetime.now().strftime("%A"), "week": [m[d] for d in DAYS if d in m]}
+    return {"today": TS.weekday_str(), "week": [m[d] for d in DAYS if d in m]}
 
 
 @app.post("/api/mess/menu")
@@ -983,7 +1056,7 @@ def set_menu(b: MenuIn, u=Depends(require(*STAFF))):
 def feedback(b: FeedbackIn, u=Depends(require("student"))):
     if not 1 <= b.rating <= 5 or b.meal not in ("breakfast", "lunch", "snacks", "dinner"):
         raise HTTPException(400, "Choose a meal and a rating from 1 to 5")
-    day = datetime.now().strftime("%Y-%m-%d")
+    day = TS.today_str()
     if db.feedback.find_one({"student_id": u["_id"], "date": day, "meal": b.meal}):
         raise HTTPException(400, f"You already rated today's {b.meal}")
     db.feedback.insert_one({
@@ -1015,10 +1088,18 @@ def fb_respond(fid: str, b: TextIn, u=Depends(require(*STAFF))):
 
 @app.get("/api/mess/attendance/me")
 def my_att(u=Depends(require("student"))):
-    day = datetime.now().strftime("%Y-%m-%d")
+    day = TS.today_str()
+    cid = u["college_id"]
     recs = list(db.mess_attendance.find({"student_id": u["_id"]}).sort("time", -1).limit(30))
-    today_recs = [r for r in recs if r.get("date") == day]
-    return {"percent": ai.attendance_pct(u["_id"]), "today": day, "today_records": today_recs, "records": recs}
+    today_recs = [r for r in recs if r.get("date") == day and MB._att_status(r) == "PRESENT"]
+    bill = MB.recalculate_student_month_bill(cid, u, MB.current_month(), persist=True)
+    return {
+        "percent": ai.attendance_pct(u["_id"]),
+        "today": day,
+        "today_records": today_recs,
+        "records": recs,
+        "bill": bill,
+    }
 
 
 @app.post("/api/mess/attendance")
@@ -1029,19 +1110,33 @@ def mark_att(b: AttIn, u=Depends(require(*STAFF))):
         raise HTTPException(404, "No student with this Roll No in your college")
     if b.meal not in ("breakfast", "lunch", "snacks", "dinner"):
         raise HTTPException(400, "Invalid meal")
-    day = datetime.now().strftime("%Y-%m-%d")
-    if db.mess_attendance.find_one({"student_id": s["_id"], "date": day, "meal": b.meal}):
-        raise HTTPException(400, f"{s['name']} is already marked for {b.meal}")
-    db.mess_attendance.insert_one({
-        "_id": new_id("MA"), "college_id": cid, "student_id": s["_id"], "roll": s["student_id"],
-        "name": s["name"], "date": day, "meal": b.meal, "time": now_iso(), "recorded_by": u["name"],
-    })
-    return {"ok": True, "name": s["name"]}
+    day = run(MB.validate_date, b.date)
+    st = (b.status or "PRESENT").strip().upper()
+    if st not in ("PRESENT", "ABSENT"):
+        raise HTTPException(400, "Status must be PRESENT or ABSENT")
+    existing = db.mess_attendance.find_one({"student_id": s["_id"], "date": day, "meal": b.meal})
+    if existing:
+        if MB._att_status(existing) == st:
+            raise HTTPException(400, f"{s['name']} is already marked {st} for {b.meal} ({day})")
+        db.mess_attendance.update_one(
+            {"_id": existing["_id"]},
+            {"$set": {"status": st, "updated_at": now_iso(), "updated_by": u["name"]}},
+        )
+    else:
+        db.mess_attendance.insert_one({
+            "_id": new_id("MA"), "college_id": cid, "student_id": s["_id"], "roll": s["student_id"],
+            "name": s["name"], "date": day, "month": day[:7], "meal": b.meal, "status": st,
+            "time": now_iso(), "recorded_by": u["name"], "via": "Manual",
+        })
+    bill = MB.recalculate_student_month_bill(cid, s, day[:7], persist=True)
+    if day[:7] < MB.current_month():
+        MB.recalculate_student_month_bill(cid, s, MB.current_month(), persist=True)
+    return {"ok": True, "name": s["name"], "status": st, "date": day, "bill": bill}
 
 
 @app.get("/api/mess/attendance/today")
 def att_today(u=Depends(require(*STAFF))):
-    return list(db.mess_attendance.find({"college_id": u["college_id"], "date": datetime.now().strftime("%Y-%m-%d")}).sort("time", -1))
+    return list(db.mess_attendance.find({"college_id": u["college_id"], "date": TS.today_str()}).sort("time", -1))
 
 
 # ---------------- Dynamic 60s Student QR (Gate + Mess) ----------------
@@ -1088,6 +1183,12 @@ def _require_gate_scanner(u=Depends(require(*STAFF))):
 def _require_mess_scanner(u=Depends(require(*STAFF))):
     if u.get("role") == "warden" and _staff_subtype(u) not in ("mess incharge", "warden"):
         raise HTTPException(403, "Only Mess Incharge, Warden, or Admin can use the Mess QR Scanner")
+    return u
+
+
+def _require_mess_admin(u=Depends(require(*STAFF))):
+    if u.get("role") == "warden" and _staff_subtype(u) != "mess incharge":
+        raise HTTPException(403, "Only authorized Mess Incharge or College Admin can manage mess billing & payments")
     return u
 
 
@@ -1174,7 +1275,7 @@ def gate_qr_scan(b: QrScanIn, u=Depends(_require_gate_scanner)):
         outpass_status = updated_leave.get("status", "RETURNED")
         event_time = updated_leave.get("return_time") or now_iso()
     elif approved_leave:
-        if datetime.now() > datetime.fromisoformat(approved_leave["to_dt"]):
+        if TS.now_ist() > datetime.fromisoformat(approved_leave["to_dt"]):
             raise HTTPException(400, "Outpass has expired (expected return time has already passed).")
         run(agent.mark_exit, approved_leave, u, True)
         action = "EXIT"
@@ -1213,8 +1314,9 @@ def mess_qr_scan(b: MessQrScanIn, u=Depends(_require_mess_scanner)):
         raise HTTPException(400, "Please select a valid meal (breakfast, lunch, snacks, or dinner)")
     rec, stu = _validate_qr_token(b.token, u)
     cid = u["college_id"]
-    day = datetime.now().strftime("%Y-%m-%d")
-    if db.mess_attendance.find_one({"student_id": stu["_id"], "date": day}):
+    day = TS.today_str()
+    existing_today = list(db.mess_attendance.find({"student_id": stu["_id"], "date": day}))
+    if any(MB._att_status(r) == "PRESENT" for r in existing_today):
         raise HTTPException(400, "Your attendance has already been recorded for today.")
 
     when_iso = now_iso()
@@ -1225,12 +1327,15 @@ def mess_qr_scan(b: MessQrScanIn, u=Depends(_require_mess_scanner)):
         "roll": stu.get("student_id") or "",
         "name": stu["name"],
         "date": day,
+        "month": day[:7],
         "meal": meal,
+        "status": "PRESENT",
         "time": when_iso,
         "recorded_by": u["name"],
         "via": "QR",
     })
     db.qr_tokens.update_one({"_id": rec["_id"]}, {"$addToSet": {"mess_meals": meal}})
+    bill = MB.recalculate_student_month_bill(cid, stu, day[:7], persist=True)
     return {
         "ok": True,
         "student_name": stu["name"],
@@ -1240,8 +1345,92 @@ def mess_qr_scan(b: MessQrScanIn, u=Depends(_require_mess_scanner)):
         "meal": meal,
         "date": day,
         "time": when_iso,
-        "message": f"{stu['name']} marked present for {meal} ({day})",
+        "bill": bill,
+        "message": f"{stu['name']} marked present for {meal} ({day}) · Monthly Bill ₹{bill['total_mess_fee']:.0f}",
     }
+
+
+# ---------------- Smart Mess Fee Management ----------------
+@app.get("/api/mess/student/overview")
+def mess_student_overview(month: str = "", u=Depends(require("student"))):
+    return run(MB.student_mess_overview, u["college_id"], u, month)
+
+
+@app.post("/api/mess/payments")
+def mess_student_submit_payment(b: MessPaymentSubmitIn, u=Depends(require("student"))):
+    return run(MB.submit_mess_payment, u["college_id"], u, b.model_dump())
+
+
+@app.get("/api/mess/payments/my")
+def mess_student_my_payments(u=Depends(require("student"))):
+    return sorted(
+        list(db.mess_payments.find({"college_id": u["college_id"], "student_id": u["_id"]})),
+        key=lambda x: x.get("payment_date") or "",
+        reverse=True,
+    )
+
+
+@app.get("/api/mess/settings")
+def mess_get_settings(u=Depends(_require_mess_admin)):
+    return MB.get_mess_settings(u["college_id"])
+
+
+@app.put("/api/mess/settings")
+def mess_put_settings(b: MessSettingsIn, u=Depends(_require_mess_admin)):
+    return run(MB.save_mess_settings, u["college_id"], b.model_dump(), u)
+
+
+@app.get("/api/mess/billing/dashboard")
+def mess_billing_dashboard(month: str = "", u=Depends(_require_mess_admin)):
+    return run(MB.get_college_billing_dashboard, u["college_id"], month)
+
+
+@app.get("/api/mess/billing/student/{student_id}")
+def mess_billing_student_detail(student_id: str, month: str = "", u=Depends(_require_mess_admin)):
+    return run(MB.get_student_detail_for_staff, u["college_id"], student_id, month)
+
+
+@app.post("/api/mess/attendance/daily")
+def mess_daily_attendance(b: DailyAttIn, u=Depends(_require_mess_admin)):
+    cid = u["college_id"]
+    stu = None
+    if b.student_id.strip():
+        stu = db.users.find_one({"_id": b.student_id.strip(), "college_id": cid, "role": "student"})
+    elif b.roll.strip():
+        stu = db.users.find_one({"college_id": cid, "student_id": b.roll.strip().upper(), "role": "student"})
+    if not stu:
+        raise HTTPException(404, "Student not found in your college")
+    return run(MB.record_daily_attendance, cid, stu, b.date, b.status, u, b.meal, "Daily", b.reason)
+
+
+@app.get("/api/mess/payments")
+def mess_list_payments(status: str = "", month: str = "", u=Depends(_require_mess_admin)):
+    return MB.list_college_payments(u["college_id"], status, month)
+
+
+@app.post("/api/mess/payments/{pid}/verify")
+def mess_verify_payment(pid: str, b: MessPaymentVerifyIn, u=Depends(_require_mess_admin)):
+    try:
+        return MB.verify_or_reject_payment(u["college_id"], pid, u, b.approve, b.reason)
+    except PermissionError as e:
+        raise HTTPException(403, str(e))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.get("/api/mess/reports")
+def mess_reports(u=Depends(_require_mess_admin)):
+    return MB.list_monthly_reports(u["college_id"])
+
+
+@app.get("/api/mess/reports/csv")
+def mess_reports_csv(month: str = "", u=Depends(_require_mess_admin)):
+    fname, content = run(MB.build_monthly_csv, u["college_id"], month)
+    return Response(
+        content=content,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{fname}"'},
+    )
 
 
 # ---------------- announcements / notifications ----------------
@@ -1410,6 +1599,12 @@ def parse_leave(b: TextIn, u=Depends(require("student"))):
     if len(b.text.strip()) < 6:
         raise HTTPException(400, "Tell the AI where and when you want to go")
     return ai.parse_leave_text(b.text)
+
+
+@app.post("/api/ai/leave-assist")
+def leave_assist(b: LeaveAssistIn, u=Depends(require("student"))):
+    s = agent.settings(u.get("college_id"))
+    return ai.assist_leave_application(u, b.model_dump(), max_days=s.get("max_days", 7))
 
 
 @app.post("/api/agent/leave-workflow")

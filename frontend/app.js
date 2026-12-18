@@ -4,9 +4,80 @@ const S = { token: localStorage.getItem('hn_token'), user: null, college: null, 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const v = id => ($('#' + id) || {}).value || '';
-const fmt = d => d ? new Date(d).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '-';
+const CLOCK = { offsetMs: 0, synced: false, started: false };
+const serverNow = () => new Date(Date.now() + CLOCK.offsetMs);
+function todayIstDate() {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(serverNow());
+  const get = t => (parts.find(p => p.type === t) || {}).value || '';
+  return `${get('year')}-${get('month')}-${get('day')}`;
+}
+function formatIstClock(dt = serverNow()) {
+  const d = new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata', weekday: 'short', day: '2-digit', month: 'short', year: 'numeric',
+  }).format(dt);
+  const t = new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true,
+  }).format(dt);
+  return `${d} · ${t.toUpperCase()} IST`;
+}
+function renderLiveClocks() {
+  const txt = formatIstClock();
+  document.querySelectorAll('[data-live-clock]').forEach(el => { el.textContent = txt; });
+}
+async function syncServerClock() {
+  try {
+    const t0 = Date.now();
+    const res = await fetch(API + '/time');
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data && typeof data.epoch_ms === 'number') {
+      CLOCK.offsetMs = data.epoch_ms - Math.round((t0 + Date.now()) / 2);
+      CLOCK.synced = Boolean(data.synced);
+      renderLiveClocks();
+    }
+  } catch { }
+}
+function startLiveClock() {
+  renderLiveClocks();
+  if (CLOCK.started) return;
+  CLOCK.started = true;
+  setInterval(renderLiveClocks, 1000);
+  setInterval(syncServerClock, 300000);
+}
+function fmt(d) {
+  if (!d) return '-';
+  const s = String(d).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+    const [y, mo, da] = s.split('-').map(Number);
+    return new Date(Date.UTC(y, mo - 1, da)).toLocaleDateString('en-IN', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  const iso = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(s) ? s + '+05:30' : s;
+  const dt = new Date(iso);
+  if (isNaN(dt.getTime())) return s;
+  return dt.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
+}
 const chip = s => `<span class="chip c-${esc(String(s).replace(/ /g, '_'))}">${esc(String(s).replace(/_/g, ' '))}</span>`;
 const empty = t => `<div class="empty">${t}</div>`;
+const inr = n => {
+  const num = Number(n || 0);
+  return '₹' + num.toLocaleString('en-IN', { minimumFractionDigits: num % 1 ? 2 : 0, maximumFractionDigits: 2 });
+};
+function fmtMonth(m) {
+  if (!m || !/^\d{4}-\d{2}$/.test(m)) return m || '-';
+  const [y, mo] = m.split('-').map(Number);
+  return new Date(y, mo - 1, 1).toLocaleString('en-IN', { month: 'long', year: 'numeric' });
+}
+function readImageDataUrl(file, maxBytes = 1500000) {
+  return new Promise((resolve, reject) => {
+    if (!file) return resolve('');
+    if (!file.type || !file.type.startsWith('image/')) return reject(new Error('Please choose a PNG, JPG, or WEBP image'));
+    if (file.size > maxBytes) return reject(new Error('Image size must be under 1.5 MB'));
+    const fr = new FileReader();
+    fr.onload = () => resolve(String(fr.result || ''));
+    fr.onerror = () => reject(new Error('Could not read image file'));
+    fr.readAsDataURL(file);
+  });
+}
 
 async function api(path, opt = {}) {
   const res = await fetch(API + path, {
@@ -74,7 +145,7 @@ function togglePw(id, btn) {
   }
 }
 const pillField = (ic, id, ph, type = 'text', extra = '') =>
-  `<div class="field-pill"><span class="field-ic">${ic}</span><span class="field-div"></span><input id="${id}" type="${type}" placeholder="${ph}" ${extra}>${type === 'password' ? `<button type="button" class="pw-eye" onclick="togglePw('${id}', this)" aria-label="Show password" title="Show password">${EYE_OPEN}</button>` : ''}</div>`;
+  `<div class="field-pill"><input id="${id}" type="${type}" placeholder="${ph}" ${extra}>${type === 'password' ? `<button type="button" class="pw-eye" onclick="togglePw('${id}', this)" aria-label="Show password" title="Show password">${EYE_OPEN}</button>` : ''}</div>`;
 
 function setAuthTab(tab) {
   S.authTab = tab;
@@ -134,14 +205,9 @@ function renderAuthForm() {
   }
   if (S.authTab === 'staff_login') {
     if (!S.staffJoin) {
-      const roles = [
-        ['College Admin', '🏛️'],
-        ['Warden', '🛡️'],
-        ['Watchman', '🚪'],
-        ['Mess Incharge', '🍛'],
-      ];
+      const roles = ['College Admin', 'Warden', 'Watchman', 'Mess Incharge'];
       el.innerHTML = `
-        <div class="role-pills">${roles.map(([r, ic]) => `<button type="button" class="role-pill ${S.staffRole === r ? 'on' : ''}" onclick="setStaffRole('${r}')">${ic} ${r}</button>`).join('')}</div>
+        <div class="role-pills">${roles.map(r => `<button type="button" class="role-pill ${S.staffRole === r ? 'on' : ''}" onclick="setStaffRole('${r}')">${r}</button>`).join('')}</div>
         ${pillField('✉️', 'st_email', 'Gmail (name@gmail.com)', 'email')}
         ${pillField('🔒', 'st_pw', 'Password (min 8 chars)', 'password', 'onkeydown="if(event.key===\'Enter\')doStaffLogin()"')}
         <button type="button" class="btn-continue" onclick="doStaffLogin()">Continue as ${esc(S.staffRole)} &nbsp;›</button>
@@ -152,7 +218,7 @@ function renderAuthForm() {
         ${pillField('👤', 'wj_name', 'Your name')}
         ${pillField('✉️', 'wj_email', 'Gmail (name@gmail.com)', 'email')}
         ${pillField('📱', 'wj_phone', 'Contact number (optional)', 'text', 'inputmode="numeric" maxlength="10" oninput="digits(this)"')}
-        <div class="field-pill"><span class="field-ic">💼</span><span class="field-div"></span><select id="wj_type"><option>Warden</option><option>Watchman</option><option>Mess Incharge</option></select></div>
+        <div class="field-pill"><select id="wj_type"><option>Warden</option><option>Watchman</option><option>Mess Incharge</option></select></div>
         ${pillField('🔒', 'wj_pw', 'Strong password (8+ chars, A-z, 0-9, !@#)', 'password', 'onkeydown="if(event.key===\'Enter\')doWardenJoin()"')}
         <button type="button" class="btn-continue" onclick="doWardenJoin()">Continue &nbsp;›</button>
         <div class="auth-note">Use a <b>@gmail.com</b> address and password with 8+ chars, uppercase, lowercase, number &amp; special char.</div>
@@ -273,6 +339,7 @@ const NAV = {
     ['w_comp', '🛠️', 'Complaints'],
     ['notices', '📣', 'Announcements'],
     ['w_mess', '🍛', 'Mess & Feedback'],
+    ['m_fee', '💳', 'Mess Fee Management'],
     ['sos_list', '🚨', 'SOS Alerts'],
     ['settings', '⚙️', 'Rules'],
     ['info', 'ℹ️', 'Hostel Info'],
@@ -300,6 +367,7 @@ const NAV = {
   ],
   mess: [
     ['m_att', '🧾', 'Mess Attendance'],
+    ['m_fee', '💳', 'Mess Fee Management'],
     ['w_mess', '🍛', 'Mess & Feedback'],
     ['notices', '📣', 'Announcements'],
     ['info', 'ℹ️', 'Hostel Info'],
@@ -317,6 +385,8 @@ const NAV = {
 };
 
 async function boot() {
+  await syncServerClock();
+  startLiveClock();
   renderAuthForm();
   initPublicChat();
   if (S.token) {
@@ -355,6 +425,7 @@ function showApp() {
   $('#aiFab').classList.remove('hidden');
   chatHello();
   go(nav[0][0]);
+  renderLiveClocks();
   refreshBell();
   setInterval(refreshBell, 20000);
 }
@@ -422,8 +493,11 @@ function leaveCard(l, role) {
     if (l.status === 'PENDING_PARENT') acts += `<button class="btn coral sm" onclick="remind('${l._id}')">Remind parent</button>`;
     if (l.status === 'PENDING_WARDEN') acts += `<button class="btn mint sm" onclick="decide('${l._id}','warden',true)">Approve</button><button class="btn red sm" onclick="decide('${l._id}','warden',false)">Reject</button>`;
   }
+  const typeTag = l.leave_type ? `<div class="meta" style="margin-bottom:4px"><span class="chip" style="margin-right:4px">${esc(l.leave_type)}</span>${l.leave_category ? `<span>${esc(l.leave_category)}</span>` : ''}${l.duration_text ? ` · <b>${esc(l.duration_text)}</b>` : ''}</div>` : '';
+  const detailLine = l.detailed_explanation ? `<div class="meta">${esc(l.detailed_explanation)}</div>` : '';
+  const docLine = l.supporting_doc ? `<div class="meta" style="margin-top:4px"><a href="${l.supporting_doc}" download="${esc(l.supporting_doc_name || 'supporting-document')}" style="color:var(--blue);font-weight:700">📎 ${esc(l.supporting_doc_name || 'View Supporting Document')}</a></div>` : '';
   return `<div class="item"><div class="item-h"><div><b>${esc(l.destination)}</b><div class="meta">${role !== 'student' ? esc(l.student_name) + ' (' + esc(l.roll) + ') · ' : ''}${fmt(l.from_dt)} to ${fmt(l.to_dt)}</div></div>${chip(l.status)}</div>
-  <div class="meta">Reason: ${esc(l.reason)}${l.pass_code ? ' · Pass ' + esc(l.pass_code) : ''}${l.late_minutes ? ' · returned ' + l.late_minutes + ' min late' : ''}</div>${moves}${tracker(l)}${extra}${acts ? `<div class="actions">${acts}</div>` : ''}${agentLog(l)}</div>`;
+  ${typeTag}<div class="meta">Reason: ${esc(l.reason)}${l.pass_code ? ' · Pass ' + esc(l.pass_code) : ''}${l.late_minutes ? ' · returned ' + l.late_minutes + ' min late' : ''}</div>${detailLine}${docLine}${moves}${tracker(l)}${extra}${acts ? `<div class="actions">${acts}</div>` : ''}${agentLog(l)}</div>`;
 }
 async function remind(id) { if (await act(() => api(`/leaves/${id}/remind`, { method: 'POST' }), 'Reminder sent to parent')) go(S.view, S.arg); }
 function copyText(t, msg = 'Link copied') { navigator.clipboard.writeText(t).then(() => toast(msg)).catch(() => prompt('Copy', t)); }
@@ -464,7 +538,7 @@ async function menuEditor() {
 function fillMenu() { const d = window._menu.find(x => x._id === v('mn_day')); if (d) ['breakfast', 'lunch', 'snacks', 'dinner'].forEach(k => $('#mn_' + k).value = d[k]); }
 async function saveMenu() { await act(() => api('/mess/menu', { method: 'POST', body: { day: v('mn_day'), breakfast: v('mn_breakfast'), lunch: v('mn_lunch'), snacks: v('mn_snacks'), dinner: v('mn_dinner') } }), 'Menu saved'); }
 const weekTable = m => `<table><tr><th>Day</th><th>Breakfast</th><th>Lunch</th><th>Snacks</th><th>Dinner</th></tr>${m.week.map(d => `<tr class="${d._id === m.today ? 'today' : ''}"><td>${d._id}</td><td>${esc(d.breakfast)}</td><td>${esc(d.lunch)}</td><td>${esc(d.snacks)}</td><td>${esc(d.dinner)}</td></tr>`).join('')}</table>`;
-const AFTER = { s_mess: () => fillStars(), g_gate: () => gateLoad(), w_dash: () => { loadFeed(); S.timer = setInterval(loadFeed, 8000); }, w_mess: () => fillMenu(), m_menu: () => fillMenu() };
+const AFTER = { s_leave: () => initLeaveForm(), s_mess: () => fillStars(), g_gate: () => gateLoad(), w_dash: () => { loadFeed(); S.timer = setInterval(loadFeed, 8000); }, w_mess: () => fillMenu(), m_menu: () => fillMenu() };
 
 /* ---------- admin modals & actions ---------- */
 function openAddStudentModal(existing = null) {
@@ -625,6 +699,16 @@ const VIEWS = {
         ${stat('s2', st.open_complaints || 0, 'Open Complaints', `go('w_comp')`)}
       </div>
 
+      <div class="card" style="background:linear-gradient(135deg,#FFFFFF 55%,#EFF6FF 100%)">
+        <div class="item-h" style="align-items:center">
+          <div>
+            <h3 style="margin:0">💳 College-Wide Mess Fee Summary</h3>
+            <div class="meta">Revenue: <b>${inr(st.mess_revenue)}</b> · Collected: <b style="color:#065F46">${inr(st.mess_collected)}</b> · Pending Dues: <b style="color:#B91C1C">${inr(st.mess_pending)}</b>${st.mess_verifications ? ` · <b>${st.mess_verifications}</b> pending payment verification(s)` : ''}</div>
+          </div>
+          <button type="button" class="btn blue sm" onclick="go('m_fee')">Open Mess Fee Management ›</button>
+        </div>
+      </div>
+
       <div class="action-list">
         <button class="action-card" onclick="openCsvUploadModal()">
           <div class="action-left"><div class="action-ic">📄</div><div><h4>Upload Students CSV</h4><p>Import student data using CSV file</p></div></div>
@@ -727,14 +811,110 @@ const VIEWS = {
 
   async s_leave() {
     const leaves = await api('/leaves/my');
-    return `<div class="cols"><div class="card"><h3>New leave / outpass request</h3>
-    <div class="ai-box"><b>✨ Tell the AI agent what you need</b><textarea id="l_ai" placeholder="e.g. I need to go to Karimnagar tomorrow 5pm to Thursday 6pm for a marriage"></textarea><button class="btn coral sm" onclick="aiLeave()">Fill the form with AI</button></div>
-    <div class="item" style="background:var(--blue-soft);margin-top:12px"><b>Approval goes to your parent first</b><div class="meta">${esc(S.user.parent_name || 'No parent added')} · ${esc(S.user.parent_phone || '')} · ${esc(S.user.parent_email || '')}<br>Wrong details? <a href="#" onclick="go('profile');return false" style="color:var(--blue);font-weight:700">Update in Profile</a></div></div>
-    <label>Destination</label><input id="l_dest" placeholder="e.g. Karimnagar">
-    <div class="row"><div><label>Leave from</label><input id="l_from" type="datetime-local"></div><div><label>Expected return</label><input id="l_to" type="datetime-local"></div></div>
-    <label>Reason</label><textarea id="l_reason"></textarea><div class="actions"><button class="btn blue" onclick="submitLeave()">Submit to AI agent</button></div>
-    <p class="meta" style="margin-top:12px">The agent validates your request, emails your parent an approval link, reminds them automatically, routes it to the warden and generates the pass.</p></div>
-    <div><h3 style="margin-bottom:12px">My requests</h3>${leaves.map(l => leaveCard(l, 'student')).join('') || empty('No requests yet')}</div></div>`;
+    window._myLeaves = leaves;
+    const u = S.user || {}, col = S.college || {};
+    const defDate = todayIstDate();
+    return `<div class="lv-shell">
+      <div class="card">
+        <div class="lv-student-strip">
+          <div class="lv-student-strip-top">
+            <div>
+              <h4>${esc(u.name || 'Student')} · ${esc(u.student_id || '-')}</h4>
+              <div class="lv-student-meta">${esc(col.name || u.college_name || 'Hostel')} · ${esc(u.branch || 'Student')}${u.year ? ' Year ' + esc(u.year) : ''}<br>${esc(u.hostel || 'Hostel')} · ${esc(u.block || '-')} · Room ${esc(u.room || '-')}</div>
+            </div>
+            <span class="chip" style="background:rgba(255,255,255,.18);color:#fff">Auto-filled Profile</span>
+          </div>
+        </div>
+
+        <div class="lv-parent-strip">
+          <div>
+            <b>Parent Approval Contact</b>
+            <div class="meta">${esc(u.parent_name || 'No parent added')} · ${esc(u.parent_phone || '-')} · ${esc(u.parent_email || '-')}</div>
+          </div>
+          <a href="#" onclick="go('profile');return false" style="color:var(--blue);font-weight:700;font-size:.82rem">Update in Profile</a>
+        </div>
+
+        <div class="lv-steps">
+          <div class="lv-step on" id="lvStep1">1. Leave Application Form</div>
+          <div class="lv-step" id="lvStep2">2. AI Review &amp; Summary</div>
+        </div>
+
+        <div id="leaveFormWrap">
+          <div class="lv-sec">
+            <div class="lv-sec-head"><b>Leave Information</b><span class="lv-sec-tag">Section A</span></div>
+            <div class="row">
+              <div>
+                <label style="margin-top:2px">Leave Type *</label>
+                <select id="l_type" onchange="onLeaveFieldChange()">
+                  <option>Home Leave</option>
+                  <option>Personal Leave</option>
+                  <option>Medical Leave</option>
+                  <option>Emergency Leave</option>
+                  <option>Other</option>
+                </select>
+              </div>
+              <div>
+                <label style="margin-top:2px">Leave Category *</label>
+                <select id="l_cat" onchange="onLeaveCategoryChange()">
+                  <option>Overnight Leave</option>
+                  <option>Day Out / Short Outing</option>
+                  <option>Multiple-Day Leave</option>
+                </select>
+              </div>
+            </div>
+            <div class="row">
+              <div><label>From Date *</label><input id="l_fdate" type="date" value="${defDate}" min="${defDate}" onchange="updateLeaveDuration()"></div>
+              <div><label>From Time *</label><input id="l_ftime" type="time" value="09:00" onchange="updateLeaveDuration()"></div>
+            </div>
+            <div class="row">
+              <div><label>To Date *</label><input id="l_tdate" type="date" value="${defDate}" min="${defDate}" onchange="updateLeaveDuration()"></div>
+              <div><label>Expected Return Time *</label><input id="l_ttime" type="time" value="18:00" onchange="updateLeaveDuration()"></div>
+            </div>
+            <div class="lv-dur-bar" id="l_durBox"><span>Total Leave Duration</span><b>Calculating...</b></div>
+          </div>
+
+          <div class="lv-sec">
+            <div class="lv-sec-head">
+              <b>Reason for Leave</b>
+              <button type="button" class="btn ghost sm" onclick="aiPolishLeaveReason()">✨ Improve with AI</button>
+            </div>
+            <label style="margin-top:2px">Reason for Leave *</label>
+            <input id="l_reason" placeholder="e.g. Attending cousin's wedding / routine medical checkup" oninput="onLeaveFieldChange()">
+            <label>Detailed Explanation (optional)</label>
+            <textarea id="l_detail" placeholder="Share helpful context for your parent and warden (never invented by AI)..." style="min-height:76px"></textarea>
+            <div id="l_aiPolishBox"></div>
+          </div>
+
+          <div class="lv-sec">
+            <div class="lv-sec-head"><b>Additional Information</b><span class="lv-sec-tag">Section C</span></div>
+            <label style="margin-top:2px">Destination / Place Visiting *</label>
+            <input id="l_dest" placeholder="e.g. Hyderabad / Karimnagar" oninput="onLeaveFieldChange()">
+            <div class="row">
+              <div><label>Contact Number During Leave</label><input id="l_contact" inputmode="numeric" maxlength="10" oninput="digits(this)" value="${esc(u.phone || '')}" placeholder="10-digit mobile"></div>
+              <div><label id="l_emgLbl">Emergency Contact (optional)</label><input id="l_emg" inputmode="numeric" maxlength="10" oninput="digits(this)" value="${esc(u.emergency_contact || u.parent_phone || '')}" placeholder="10-digit mobile"></div>
+            </div>
+            <label id="l_docLbl">Supporting Document (optional — PDF / Image, max 1.5 MB)</label>
+            <input id="l_doc" type="file" accept="image/*,.pdf,application/pdf" onchange="onLeaveDocSelected(this)">
+            <div id="l_docMeta" class="meta" style="margin-top:4px"></div>
+          </div>
+
+          <div class="lv-ai-guide" id="l_aiGuide"></div>
+          <div id="l_reviewBox"></div>
+
+          <div class="actions" style="justify-content:flex-end">
+            <button type="button" class="btn blue" id="lvReviewBtn" onclick="reviewLeaveApplication()">🤖 Review with AI &amp; Preview</button>
+          </div>
+          <p class="meta" style="margin-top:10px">AI assists only with validation, clearer phrasing, and summary preview. Parent approval, parent email, warden approval, digital pass, and gate workflows remain unchanged.</p>
+        </div>
+
+        <div id="leaveSummaryWrap" class="hidden"></div>
+      </div>
+
+      <div>
+        <h3 style="margin-bottom:12px">My requests (${leaves.length})</h3>
+        ${leaves.map(l => leaveCard(l, 'student')).join('') || empty('No requests yet')}
+      </div>
+    </div>`;
   },
 
   async s_comp() {
@@ -745,13 +925,146 @@ const VIEWS = {
   },
 
   async s_mess() {
-    const [m, a] = await Promise.all([api('/mess/menu'), api('/mess/attendance/me')]); const t = m.week.find(d => d._id === m.today);
-    return `<div class="card"><h3>Today's menu · ${m.today}</h3>${t ? menuCards(t) : ''}</div>
-    <div class="cols"><div class="card"><h3>Rate a meal</h3><label>Meal</label><select id="f_meal"><option>breakfast</option><option>lunch</option><option>snacks</option><option>dinner</option></select>
-    <label>Rating</label><div class="stars" id="stars">${[1, 2, 3, 4, 5].map(i => `<span data-i="${i}" onclick="setStar(${i})">★</span>`).join('')}</div><input type="hidden" id="f_rate" value="0">
-    <label>Remarks</label><textarea id="f_rem" placeholder="Taste, quantity, service..."></textarea><div class="actions"><button class="btn blue" onclick="sendFeedback()">Submit feedback</button></div></div>
-    <div class="card"><h3>My attendance</h3><div class="ring" style="--p:${a.percent}"><div>${a.percent}%</div></div><div style="margin-top:14px">${a.records.slice(0, 8).map(r => `<div class="meta">${r.date} · ${r.meal} · ${fmt(r.time)}</div>`).join('') || empty('No attendance yet')}</div></div></div>
-    <div class="card"><h3>Weekly menu</h3><div style="overflow:auto">${weekTable(m)}</div></div>`;
+    const mQuery = S.arg ? '?month=' + encodeURIComponent(S.arg) : '';
+    const [m, ov] = await Promise.all([api('/mess/menu'), api('/mess/student/overview' + mQuery)]);
+    window._stuMessData = ov;
+    const t = m.week.find(d => d._id === m.today);
+    const sm = ov.summary || {}, bill = ov.bill || {}, att = ov.attendance || {};
+    const hist = ov.billing_history || [], pays = ov.payments || [];
+    const prevList = bill.previous_dues_breakdown || [];
+    const ic = {
+      cal: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
+      chk: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
+      off: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>',
+      meal: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>',
+      rate: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12"/><path d="M6 8h12"/><path d="m6 13 8.5 8"/><path d="M6 13h3"/><path d="M9 13c6.667 0 6.667-10 0-10"/></svg>',
+      bill: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>',
+    };
+    return `
+      <div class="card"><h3>Today's menu · ${m.today}</h3>${t ? menuCards(t) : ''}</div>
+      <div class="cols-menu">
+        <div class="card">
+          <h3>Rate a meal</h3>
+          <label>Meal</label><select id="f_meal"><option>breakfast</option><option>lunch</option><option>snacks</option><option>dinner</option></select>
+          <label>Rating</label><div class="stars" id="stars">${[1, 2, 3, 4, 5].map(i => `<span data-i="${i}" onclick="setStar(${i})">★</span>`).join('')}</div><input type="hidden" id="f_rate" value="0">
+          <label>Remarks</label><textarea id="f_rem" placeholder="Taste, quantity, service..." style="flex:1;min-height:110px"></textarea>
+          <div class="actions"><button class="btn blue" onclick="sendFeedback()">Submit feedback</button></div>
+        </div>
+        <div class="card">
+          <h3>Weekly menu</h3>
+          <div style="overflow:auto" class="mess-week-table">${weekTable(m)}</div>
+        </div>
+      </div>
+
+      <div class="mess-hero">
+        <div>
+          <span class="mess-hero-badge">Mess Billing &amp; Attendance</span><span class="mess-live-pill" data-live-clock>${esc(formatIstClock())}</span>
+          <h3>Smart Mess Attendance &amp; Billing</h3>
+          <p>Daily charge of <b>${inr(sm.daily_mess_charge || 110)}</b> is billed automatically once per present day across all meals.</p>
+        </div>
+        <div class="mess-head-actions">
+          <select id="stuMessMonth" class="mess-month-sel" onchange="go('s_mess', this.value)" aria-label="Select billing month">
+            ${(ov.available_months || [ov.month]).map(mo => `<option value="${esc(mo)}" ${mo === ov.month ? 'selected' : ''}>${esc(fmtMonth(mo))} (${esc(mo)})</option>`).join('')}
+          </select>
+          <button type="button" class="mess-cta-light" onclick="openPayMessModal()">${ic.bill}<span>Pay Mess Fee</span></button>
+        </div>
+      </div>
+
+      <div class="mess-kpi-grid">
+        <div class="mess-kpi"><div class="mess-kpi-top"><small>Billing Month</small><div class="mess-kpi-ic">${ic.cal}</div></div><b>${esc(fmtMonth(sm.current_month || ov.month))}</b><span>Period ${esc(sm.current_month || ov.month)}</span></div>
+        <div class="mess-kpi ok"><div class="mess-kpi-top"><small>Present Days</small><div class="mess-kpi-ic">${ic.chk}</div></div><b>${sm.present_days || 0}</b><span>Unique dates marked present</span></div>
+        <div class="mess-kpi slate"><div class="mess-kpi-top"><small>Absent Days</small><div class="mess-kpi-ic">${ic.off}</div></div><b>${sm.absent_days || 0}</b><span>No charge on absent days</span></div>
+        <div class="mess-kpi"><div class="mess-kpi-top"><small>Meals Attended</small><div class="mess-kpi-ic">${ic.meal}</div></div><b>${sm.total_meals_attended || 0}</b><span>Multiple meals = 1 day fee</span></div>
+        <div class="mess-kpi warn"><div class="mess-kpi-top"><small>Daily Mess Rate</small><div class="mess-kpi-ic">${ic.rate}</div></div><b>${inr(sm.daily_mess_charge || 110)}</b><span>Configured daily charge</span></div>
+        <div class="mess-kpi pri"><div class="mess-kpi-top"><small>Monthly Mess Fee</small><div class="mess-kpi-ic">${ic.bill}</div></div><b>${inr(sm.total_monthly_mess_fee || 0)}</b><span>${sm.present_days || 0} days × ${inr(sm.daily_mess_charge || 110)}</span></div>
+      </div>
+
+      <div class="cols cols-stretch">
+        <div class="card">
+          <div class="item-h" style="align-items:center;margin-bottom:10px">
+            <div><h3 style="margin:0">Monthly Mess Statement</h3><div class="meta">${esc(fmtMonth(bill.month))}</div></div>
+            ${chip(bill.status || 'PAID')}
+          </div>
+          <div class="bill-ledger">
+            <div class="bill-row"><span>Total Present Days</span><b>${bill.present_days || 0} days</b></div>
+            <div class="bill-row"><span>Daily Mess Fee</span><b>${inr(bill.daily_fee || 110)}</b></div>
+            <div class="bill-row"><span>Total Monthly Bill</span><b>${inr(bill.total_mess_fee || 0)}</b></div>
+            <div class="bill-row"><span>Amount Paid (Verified)</span><b style="color:#059669">${inr(bill.amount_paid || 0)}</b></div>
+            ${bill.previous_dues > 0 ? `<div class="bill-row"><span>Previous Unpaid Dues <small class="meta">(${prevList.map(x => `${esc(fmtMonth(x.month))}: ${inr(x.pending)}`).join(', ')})</small></span><b style="color:#D97706">${inr(bill.previous_dues)}</b></div>` : ''}
+            <div class="bill-total-bar">
+              <span>Pending Balance</span>
+              <b style="color:${bill.pending_amount > 0 ? '#DC2626' : '#059669'}">${inr(bill.pending_amount || 0)}</b>
+            </div>
+          </div>
+          ${bill.pending_verification > 0 ? `<div class="insight warn" style="margin-top:12px"><b>${inr(bill.pending_verification)}</b> submitted and awaiting Mess Incharge verification (PENDING).</div>` : ''}
+          <div class="actions" style="justify-content:space-between;align-items:center;padding-top:6px">
+            <span class="meta">${bill.pending_amount > 0 ? 'Use Pay Mess Fee to scan Mess UPI QR.' : 'No outstanding dues for this month.'}</span>
+            ${bill.pending_amount > 0 ? `<button type="button" class="btn blue sm" onclick="openPayMessModal()">Pay Now</button>` : `<span class="chip c-PAID">Cleared</span>`}
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="item-h" style="align-items:center;margin-bottom:10px">
+            <div><h3 style="margin:0">Daily Attendance Log</h3><div class="meta">${esc(fmtMonth(bill.month))}</div></div>
+            <span class="chip">${(att.daily_breakdown || []).length} entries</span>
+          </div>
+          ${(att.daily_breakdown || []).length ? `
+            <div class="mess-day-list">
+              ${att.daily_breakdown.map(d => `
+                <div class="mess-day-row">
+                  <div>
+                    <b>${esc(d.date)}</b>
+                    <div class="meta">${d.meals && d.meals.length ? d.meals.map(x => esc(x.toUpperCase())).join(', ') : (d.status === 'ABSENT' ? 'Marked Absent' : 'Daily Attendance')}</div>
+                  </div>
+                  <div style="text-align:right">
+                    ${chip(d.status === 'PRESENT' ? 'Active' : 'REJECTED')}
+                    <div class="meta">${d.status === 'PRESENT' ? inr(bill.daily_fee || 110) : '₹0'}</div>
+                  </div>
+                </div>`).join('')}
+            </div>` : `
+            <div class="mess-empty-state">
+              <div class="mess-empty-ic">${ic.cal}</div>
+              <b>No Attendance Recorded Yet</b>
+              <span>Your daily mess check-ins and meal logs for ${esc(fmtMonth(bill.month))} will appear here once marked.</span>
+            </div>`}
+        </div>
+      </div>
+
+      <div class="cols cols-stretch">
+        <div class="card">
+          <h3>Month-wise Billing History</h3>
+          <div style="overflow:auto;flex:1" class="mess-hist-table">
+            <table>
+              <tr><th>Month</th><th>Days</th><th>Bill</th><th>Paid</th><th>Due</th><th>Status</th><th></th></tr>
+              ${hist.map(h => `<tr class="${h.month === ov.month ? 'today' : ''}">
+                <td><b>${esc(fmtMonth(h.month))}</b><div class="meta">${esc(h.month)}</div></td>
+                <td>${h.present_days}d</td>
+                <td>${inr(h.total_mess_fee)}</td>
+                <td>${inr(h.amount_paid)}</td>
+                <td><b>${inr(h.month_pending)}</b></td>
+                <td>${chip(h.status)}</td>
+                <td><button type="button" class="btn ghost sm" onclick="go('s_mess','${esc(h.month)}')">View</button></td>
+              </tr>`).join('') || '<tr><td colspan=7>No billing history yet</td></tr>'}
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>My Payment History (${pays.length})</h3>
+          <div style="overflow:auto;flex:1" class="mess-hist-table">
+            <table>
+              <tr><th>Date</th><th>Month</th><th>Amount</th><th>Transaction ID</th><th>Status</th></tr>
+              ${pays.map(p => `<tr>
+                <td>${fmt(p.payment_date)}</td>
+                <td>${esc(p.billing_month)}</td>
+                <td><b>${inr(p.amount)}</b></td>
+                <td><code>${esc(p.transaction_id)}</code>${p.rejection_reason ? `<div class="meta" style="color:#B91C1C">${esc(p.rejection_reason)}</div>` : ''}</td>
+                <td>${chip(p.verification_status === 'VERIFIED' ? 'APPROVED' : p.verification_status)}</td>
+              </tr>`).join('') || '<tr><td colspan=5>No payments submitted yet</td></tr>'}
+            </table>
+          </div>
+        </div>
+      </div>`;
   },
 
   async notices() {
@@ -859,10 +1172,181 @@ const VIEWS = {
 
   async m_att() {
     const t = await api('/mess/attendance/today');
-    return `<div class="cols">
-      <div class="card"><h3>Mark attendance (Manual)</h3><div class="row"><div><label>Roll Number</label><input id="a_roll" placeholder="23281A1222" onkeydown="if(event.key==='Enter')markAtt()"></div><div><label>Meal</label><select id="a_meal"><option>breakfast</option><option>lunch</option><option>snacks</option><option>dinner</option></select></div></div><div class="actions"><button class="btn mint" onclick="markAtt()">Mark present</button></div></div>
-      <div class="card" style="display:flex;flex-direction:column;justify-content:space-between"><div><h3>📷 Mess QR Scanner</h3><div class="meta">Select a meal, start the camera, and scan the student's live 60-second QR code to mark attendance automatically.</div></div><div class="actions"><button type="button" class="btn blue" onclick="openQrScannerModal('mess')">Open Mess Scanner</button></div></div>
+    const todayIso = todayIstDate();
+    return `
+    <div class="card" style="background:linear-gradient(135deg,#FFFFFF 55%,#EFF6FF 100%)">
+      <div class="item-h" style="align-items:center">
+        <div>
+          <h3 style="margin:0">🧾 Mess Attendance &amp; Automatic Billing</h3>
+          <div class="meta">Marking a student <b>PRESENT</b> automatically adds the daily mess fee (once per date, even across multiple meals).</div>
+        </div>
+        <button type="button" class="btn blue sm" onclick="go('m_fee')">💳 Open Mess Fee Management ›</button>
+      </div>
+    </div>
+    <div class="cols">
+      <div class="card"><h3>Mark attendance (Manual)</h3>
+        <div class="row">
+          <div><label>Roll Number *</label><input id="a_roll" placeholder="23281A1222" onkeydown="if(event.key==='Enter')markAtt()"></div>
+          <div><label>Meal</label><select id="a_meal"><option>breakfast</option><option>lunch</option><option>snacks</option><option>dinner</option></select></div>
+        </div>
+        <div class="row">
+          <div><label>Date</label><input id="a_date" type="date" value="${todayIso}" max="${todayIso}"></div>
+          <div><label>Status</label><select id="a_status"><option value="PRESENT">PRESENT (+Daily Fee)</option><option value="ABSENT">ABSENT (₹0)</option></select></div>
+        </div>
+        <div class="actions"><button class="btn mint" onclick="markAtt()">Save Attendance</button></div>
+      </div>
+      <div class="card" style="display:flex;flex-direction:column;justify-content:space-between"><div><h3>📷 Mess QR Scanner</h3><div class="meta">Select a meal, start the camera, and scan the student's live 60-second QR code to mark attendance and update their monthly bill automatically.</div></div><div class="actions"><button type="button" class="btn blue" onclick="openQrScannerModal('mess')">Open Mess Scanner</button></div></div>
     </div><div id="m_att_table">${attTable(t)}</div>`;
+  },
+
+  async m_fee() {
+    const mQuery = S.arg ? '?month=' + encodeURIComponent(S.arg) : '';
+    const [dash, pays, settings, reports] = await Promise.all([
+      api('/mess/billing/dashboard' + mQuery),
+      api('/mess/payments' + mQuery),
+      api('/mess/settings'),
+      api('/mess/reports'),
+    ]);
+    window._mfState = {
+      month: dash.month,
+      dash,
+      pays,
+      settings,
+      reports,
+      tab: window._mfTab || 'billing',
+    };
+    const sm = dash.summary || {};
+    const flt = dash.filters || {};
+    const pendVerify = pays.filter(p => (p.verification_status || 'PENDING') === 'PENDING').length;
+
+    return `
+      <div class="mess-hero">
+        <div>
+          <span class="mess-hero-badge">Mess Billing &amp; Revenue</span><span class="mess-live-pill" data-live-clock>${esc(formatIstClock())}</span>
+          <h3>Mess Fee Management</h3>
+          <p>Attendance-linked monthly billing · Daily Charge: <b>${inr(dash.daily_fee)}/day</b> · ${esc((S.college || {}).name || S.user.college_name || '')}</p>
+        </div>
+        <div class="mess-head-actions">
+          <select id="mfMonthSel" class="mess-month-sel" onchange="go('m_fee', this.value)" aria-label="Select billing month">
+            ${(dash.available_months || [dash.month]).map(mo => `<option value="${esc(mo)}" ${mo === dash.month ? 'selected' : ''}>${esc(fmtMonth(mo))} (${esc(mo)})</option>`).join('')}
+          </select>
+          <button type="button" class="mess-cta-ghost" onclick="downloadMessCsv('${esc(dash.month)}')">Download CSV Report</button>
+        </div>
+      </div>
+
+      ${sm.pending_verifications > 0 ? `<div class="insight warn" style="margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <span><b>${sm.pending_verifications}</b> student UPI payment(s) awaiting verification.</span>
+        <button type="button" class="btn sun sm" onclick="switchMessFeeTab('verify')">Review Payments</button>
+      </div>` : ''}
+
+      <div class="mess-kpi-grid mf-stats">
+        <div class="mess-kpi"><div class="mess-kpi-top"><small>Registered Students</small></div><b>${sm.total_students || 0}</b><span>Active college total</span></div>
+        <div class="mess-kpi ok"><div class="mess-kpi-top"><small>Present Today</small></div><b>${sm.present_today || 0}</b><span>Students marked today</span></div>
+        <div class="mess-kpi slate"><div class="mess-kpi-top"><small>Present Days (${esc(dash.month)})</small></div><b>${sm.total_present_days || 0}</b><span>Billable student-days</span></div>
+        <div class="mess-kpi pri"><div class="mess-kpi-top"><small>Monthly Mess Revenue</small></div><b>${inr(sm.total_revenue || 0)}</b><span>Calculated from attendance</span></div>
+        <div class="mess-kpi ok"><div class="mess-kpi-top"><small>Amount Collected</small></div><b>${inr(sm.total_collected || 0)}</b><span>Verified payments</span></div>
+        <div class="mess-kpi bad"><div class="mess-kpi-top"><small>Total Pending Dues</small></div><b>${inr(sm.total_pending_dues || 0)}</b><span>Incl. previous dues</span></div>
+        <div class="mess-kpi ok"><div class="mess-kpi-top"><small>Fully Paid Students</small></div><b>${sm.paid_students || 0}</b><span>Zero pending dues</span></div>
+        <div class="mess-kpi warn"><div class="mess-kpi-top"><small>Partially Paid</small></div><b>${sm.partial_students || 0}</b><span>Balance remaining</span></div>
+        <div class="mess-kpi bad"><div class="mess-kpi-top"><small>Pending Payment</small></div><b>${sm.pending_students || 0}</b><span>No payment verified yet</span></div>
+      </div>
+
+      <div class="tabs" id="mfTabs">
+        <button type="button" data-t="billing" class="${window._mfState.tab === 'billing' ? 'on' : ''}" onclick="switchMessFeeTab('billing')">Student Billing (${(dash.bills || []).length})</button>
+        <button type="button" data-t="verify" class="${window._mfState.tab === 'verify' ? 'on' : ''}" onclick="switchMessFeeTab('verify')">Payment Verification${pendVerify ? ` (${pendVerify})` : ''}</button>
+        <button type="button" data-t="settings" class="${window._mfState.tab === 'settings' ? 'on' : ''}" onclick="switchMessFeeTab('settings')">Mess Payment Settings</button>
+        <button type="button" data-t="reports" class="${window._mfState.tab === 'reports' ? 'on' : ''}" onclick="switchMessFeeTab('reports')">Monthly Reports</button>
+      </div>
+
+      <div id="mfTabBilling" class="${window._mfState.tab === 'billing' ? '' : 'hidden'}">
+        <div class="card">
+          <h3>Student Billing &amp; Attendance (${esc(fmtMonth(dash.month))})</h3>
+          <div class="mf-filters">
+            <input id="mfSearch" placeholder="Search Student Name or Roll Number..." oninput="filterMessBilling()">
+            <select id="mfHostel" onchange="filterMessBilling()"><option value="">All Hostels</option>${(flt.hostels || []).map(x => `<option>${esc(x)}</option>`).join('')}</select>
+            <select id="mfBlock" onchange="filterMessBilling()"><option value="">All Blocks</option>${(flt.blocks || []).map(x => `<option>${esc(x)}</option>`).join('')}</select>
+            <select id="mfRoom" onchange="filterMessBilling()"><option value="">All Rooms</option>${(flt.rooms || []).map(x => `<option>${esc(x)}</option>`).join('')}</select>
+            <select id="mfDept" onchange="filterMessBilling()"><option value="">All Departments</option>${(flt.departments || []).map(x => `<option>${esc(x)}</option>`).join('')}</select>
+            <select id="mfStatus" onchange="filterMessBilling()"><option value="">All Statuses</option><option value="PAID">Paid</option><option value="PARTIAL">Partial</option><option value="PENDING">Pending</option></select>
+          </div>
+          <div style="overflow:auto" id="mfBillingTableWrap">${renderMessBillingTable(dash.bills || [])}</div>
+        </div>
+      </div>
+
+      <div id="mfTabVerify" class="${window._mfState.tab === 'verify' ? '' : 'hidden'}">
+        <div class="card">
+          <div class="item-h" style="align-items:center">
+            <h3 style="margin:0">Payment Verification (${pays.length})</h3>
+            <div class="mf-verif-filters">
+              <input id="mfPaySearch" placeholder="Search name, roll or TXN ID..." oninput="filterMessPayments()" style="max-width:230px">
+              <select id="mfPayStatus" onchange="filterMessPayments()" style="max-width:160px">
+                <option value="">All Statuses</option>
+                <option value="PENDING">Pending</option>
+                <option value="VERIFIED">Verified</option>
+                <option value="REJECTED">Rejected</option>
+              </select>
+            </div>
+          </div>
+          <div style="overflow:auto;margin-top:12px" id="mfVerifyTableWrap">${renderMessPaymentTable(pays)}</div>
+        </div>
+      </div>
+
+      <div id="mfTabSettings" class="${window._mfState.tab === 'settings' ? '' : 'hidden'}">
+        <div class="cols">
+          <div class="card">
+            <h3>Mess Payment Settings</h3>
+            <div class="row">
+              <div><label>Daily Mess Fee (₹) *</label><input id="ms_fee" type="number" min="1" max="10000" step="1" value="${esc(settings.daily_fee ?? 110)}"></div>
+              <div><label>Allow Partial Payments</label><select id="ms_partial"><option value="true" ${settings.partial_payments_enabled ? 'selected' : ''}>Yes (Full or Partial)</option><option value="false" ${!settings.partial_payments_enabled ? 'selected' : ''}>No (Full Due Only)</option></select></div>
+            </div>
+            <div class="row">
+              <div><label>Mess UPI ID</label><input id="ms_upi" placeholder="mess.college@okaxis" value="${esc(settings.upi_id || '')}"></div>
+              <div><label>Mess Account / Payee Name</label><input id="ms_payee" placeholder="College Hostel Mess Account" value="${esc(settings.payee_name || '')}"></div>
+            </div>
+            <label>Payment Instructions</label>
+            <textarea id="ms_instr" placeholder="Scan QR with any UPI app and submit the 12-digit UTR...">${esc(settings.payment_instructions || '')}</textarea>
+            <label>Upload Payment QR Code (PNG / JPG / WEBP)</label>
+            <input id="ms_qr_file" type="file" accept="image/*" onchange="previewMessQrUpload(this)">
+            <div class="actions">
+              <button type="button" class="btn blue" onclick="saveMessSettingsForm()">Save Payment Settings</button>
+              ${settings.qr_image ? `<button type="button" class="btn ghost sm" onclick="clearMessQrImage()">Remove Uploaded QR</button>` : ''}
+            </div>
+          </div>
+          <div class="card" style="text-align:center">
+            <h3 style="justify-content:center">Student Payment QR Preview</h3>
+            <div class="meta" style="margin-bottom:12px">This QR code and UPI ID appear automatically when students click <b>Pay Mess Fee</b>.</div>
+            <div class="mess-qr-preview" id="msQrPreview">
+              ${settings.qr_image ? `<img src="${settings.qr_image}" alt="Mess Payment QR Code">` : empty('No QR image uploaded yet.<br><small>If you set a Mess UPI ID, a scannable UPI QR will also be auto-generated for students.</small>')}
+            </div>
+            ${settings.upi_id ? `<div class="meta" style="margin-top:10px">UPI ID: <b>${esc(settings.upi_id)}</b> · Payee: <b>${esc(settings.payee_name || 'Hostel Mess')}</b></div>` : ''}
+          </div>
+        </div>
+      </div>
+
+      <div id="mfTabReports" class="${window._mfState.tab === 'reports' ? '' : 'hidden'}">
+        <div class="card">
+          <div class="item-h" style="align-items:center">
+            <h3 style="margin:0">Month-wise Mess Fee Reports</h3>
+            <button type="button" class="btn blue sm" onclick="downloadMessCsv('${esc(dash.month)}')">⬇ Download ${esc(dash.month)} CSV</button>
+          </div>
+          <div style="overflow:auto;margin-top:10px">
+            <table>
+              <tr><th>Month</th><th>Students</th><th>Present Days</th><th>Daily Fee</th><th>Mess Revenue</th><th>Collected</th><th>Pending Dues</th><th>Paid / Partial / Pending</th><th>Export</th></tr>
+              ${(reports || []).map(r => `<tr>
+                <td><b>${esc(fmtMonth(r.month))}</b><div class="meta">${esc(r.month)}</div></td>
+                <td>${r.total_students}</td>
+                <td>${r.total_present_days}</td>
+                <td>${inr(r.daily_fee)}</td>
+                <td><b>${inr(r.total_revenue)}</b></td>
+                <td style="color:#065F46"><b>${inr(r.total_collected)}</b></td>
+                <td style="color:${r.total_pending_dues > 0 ? '#B91C1C' : '#065F46'}"><b>${inr(r.total_pending_dues)}</b></td>
+                <td><span class="chip c-APPROVED">${r.paid_students}</span> <span class="chip c-OUT">${r.partial_students}</span> <span class="chip c-PENDING">${r.pending_students}</span></td>
+                <td><button type="button" class="btn ghost sm" onclick="downloadMessCsv('${esc(r.month)}')">⬇ CSV</button></td>
+              </tr>`).join('') || '<tr><td colspan=9>No reports available</td></tr>'}
+            </table>
+          </div>
+        </div>
+      </div>`;
   },
 
   async sos_list() {
@@ -907,7 +1391,7 @@ function filterStudents() {
 }
 
 const extBlock = ex => ex.length ? `<div class="card"><h3>Extension requests</h3>${ex.map(e => `<div class="item"><div class="item-h"><b>${esc(e.student_name)}</b>${chip('PENDING')}</div><div class="meta">${fmt(e.old_time)} → <b>${fmt(e.requested_time)}</b> · ${esc(e.reason)}</div><div class="actions"><button class="btn mint sm" onclick="extDecide('${e._id}',true)">Approve</button><button class="btn red sm" onclick="extDecide('${e._id}',false)">Reject</button></div></div>`).join('')}</div>` : '';
-const attTable = t => `<div class="card"><h3>Today's attendance (${t.length})</h3><div style="overflow:auto"><table><tr><th>Student</th><th>Meal</th><th>Time</th></tr>${t.map(r => `<tr><td>${esc(r.name)} (${esc(r.roll)})</td><td>${r.meal}</td><td>${fmt(r.time)}</td></tr>`).join('') || '<tr><td colspan=3>No entries yet</td></tr>'}</table></div></div>`;
+const attTable = t => `<div class="card"><h3>Today's attendance (${t.length})</h3><div style="overflow:auto"><table><tr><th>Student</th><th>Meal</th><th>Status</th><th>Via</th><th>Time</th></tr>${t.map(r => `<tr><td>${esc(r.name)} (${esc(r.roll)})</td><td>${esc(r.meal)}</td><td>${chip((r.status || 'PRESENT') === 'ABSENT' ? 'REJECTED' : 'Active')}</td><td>${esc(r.via || 'Manual')}</td><td>${fmt(r.time)}</td></tr>`).join('') || '<tr><td colspan=5>No entries yet</td></tr>'}</table></div></div>`;
 function complaintCard(c, staff) {
   return `<div class="item"><div class="item-h"><div><b>${esc(c.category)}</b> · ${esc(c.location)} <span class="meta">(${c._id})</span><div class="meta">${staff ? esc(c.student_name) + ' · ' : ''}Priority ${c.priority} · assigned to ${esc(c.assigned_to)} · ${c.engine}</div></div>${chip(c.status)}</div><div>${esc(c.text)}</div>
   ${staff ? `<div class="actions"><button class="btn sun sm" onclick="setComp('${c._id}','In Progress')">In Progress</button><button class="btn mint sm" onclick="setComp('${c._id}','Resolved')">Resolved</button><button class="btn ghost sm" onclick="assignComp('${c._id}')">Assign</button></div>` : ''}
@@ -916,15 +1400,294 @@ function complaintCard(c, staff) {
 
 /* ---------- actions ---------- */
 async function submitLeave() {
-  const r = await act(() => api('/leaves', { method: 'POST', body: { destination: v('l_dest'), from_dt: v('l_from'), to_dt: v('l_to'), reason: v('l_reason') } }));
+  const p = window._leaveDraft;
+  if (!p) return toast('Please review your leave application first', 'err');
+  const btn = $('#lvSubmitBtn');
+  if (btn) btn.disabled = true;
+  try {
+    const r = await act(() => api('/leaves', { method: 'POST', body: p }));
+    if (!r) return;
+    window._leaveDraft = null;
+    window._leaveDoc = null;
+    const pn = r.parent_notify || {};
+    if (pn.email === 'sent') toast('Outpass submitted & parent notified via email');
+    else if (pn.email === 'not_configured') toast('Outpass submitted (SMTP email not configured on server)', 'err');
+    else if (pn.email === 'no_address') toast('Outpass submitted (no parent email found in profile)', 'err');
+    else if (pn.email) toast('Outpass submitted, but parent email failed: ' + pn.email, 'err');
+    else toast('Outpass submitted successfully');
+    go('s_leave');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function readLeaveDoc(file, maxBytes = 1500000) {
+  return new Promise((resolve, reject) => {
+    if (!file) return resolve({ data: '', name: '' });
+    const okType = (file.type && (file.type.startsWith('image/') || file.type === 'application/pdf')) || /\.(png|jpe?g|webp|pdf)$/i.test(file.name || '');
+    if (!okType) return reject(new Error('Upload an image (PNG/JPG/WEBP) or PDF document'));
+    if (file.size > maxBytes) return reject(new Error('Supporting document must be under 1.5 MB'));
+    const fr = new FileReader();
+    fr.onload = () => resolve({ data: String(fr.result || ''), name: file.name || 'document' });
+    fr.onerror = () => reject(new Error('Could not read uploaded document'));
+    fr.readAsDataURL(file);
+  });
+}
+
+async function onLeaveDocSelected(input) {
+  const f = input && input.files && input.files[0];
+  if (!f) { window._leaveDoc = null; if ($('#l_docMeta')) $('#l_docMeta').textContent = ''; onLeaveFieldChange(); return; }
+  try {
+    window._leaveDoc = await readLeaveDoc(f);
+    if ($('#l_docMeta')) $('#l_docMeta').innerHTML = `📎 Attached: <b>${esc(window._leaveDoc.name)}</b> <a href="#" onclick="clearLeaveDoc();return false" style="color:#B91C1C;margin-left:8px">Remove</a>`;
+    onLeaveFieldChange();
+  } catch (e) {
+    toast(e.message, 'err');
+    input.value = '';
+    window._leaveDoc = null;
+  }
+}
+
+function clearLeaveDoc() {
+  window._leaveDoc = null;
+  if ($('#l_doc')) $('#l_doc').value = '';
+  if ($('#l_docMeta')) $('#l_docMeta').textContent = '';
+  onLeaveFieldChange();
+}
+
+function initLeaveForm() {
+  window._leaveDoc = null;
+  window._leaveDraft = null;
+  onLeaveCategoryChange();
+}
+
+function _leaveIsoRange() {
+  const fd = v('l_fdate'), ft = v('l_ftime'), td = v('l_tdate'), tt = v('l_ttime');
+  return {
+    from_dt: fd && ft ? `${fd}T${ft}` : '',
+    to_dt: td && tt ? `${td}T${tt}` : '',
+  };
+}
+
+function onLeaveCategoryChange() {
+  const cat = v('l_cat');
+  const today = todayIstDate();
+  const fDateEl = $('#l_fdate'), tDateEl = $('#l_tdate'), fTimeEl = $('#l_ftime'), tTimeEl = $('#l_ttime');
+  if (fDateEl && tDateEl && fTimeEl && tTimeEl) {
+    if (cat === 'Day Out / Short Outing') {
+      if (!fDateEl.value) fDateEl.value = today;
+      tDateEl.value = fDateEl.value;
+      if (fTimeEl.value === '09:00' && tTimeEl.value === '18:00') { fTimeEl.value = '14:00'; tTimeEl.value = '19:00'; }
+    } else if (cat === 'Overnight Leave') {
+      if (tDateEl.value <= fDateEl.value) {
+        const d = new Date(fDateEl.value + 'T00:00:00');
+        d.setDate(d.getDate() + 1);
+        tDateEl.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+    } else if (cat === 'Multiple-Day Leave') {
+      const f = new Date(fDateEl.value + 'T00:00:00'), t = new Date(tDateEl.value + 'T00:00:00');
+      if ((t - f) < 2 * 86400000) {
+        const d = new Date(fDateEl.value + 'T00:00:00');
+        d.setDate(d.getDate() + 2);
+        tDateEl.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+    }
+  }
+  updateLeaveDuration();
+}
+
+function updateLeaveDuration() {
+  const box = $('#l_durBox');
+  if (!box) return;
+  const { from_dt, to_dt } = _leaveIsoRange();
+  if (!from_dt || !to_dt) {
+    box.className = 'lv-dur-bar bad';
+    box.innerHTML = '<span>Total Leave Duration</span><b>Select departure and return dates/times</b>';
+    onLeaveFieldChange();
+    return;
+  }
+  const f = new Date(from_dt + '+05:30'), t = new Date(to_dt + '+05:30');
+  const diffMs = t - f;
+  if (isNaN(diffMs) || diffMs <= 0) {
+    box.className = 'lv-dur-bar bad';
+    box.innerHTML = '<span>Invalid Dates</span><b>Expected return must be after departure</b>';
+    onLeaveFieldChange();
+    return;
+  }
+  const mins = Math.floor(diffMs / 60000);
+  const days = Math.floor(mins / 1440), rem = mins % 1440;
+  const hrs = Math.floor(rem / 60), m = rem % 60;
+  const parts = [];
+  if (days) parts.push(`${days} Day${days === 1 ? '' : 's'}`);
+  if (hrs) parts.push(`${hrs} Hour${hrs === 1 ? '' : 's'}`);
+  if (m && !days) parts.push(`${m} Min${m === 1 ? '' : 's'}`);
+  const durTxt = parts.join(' ') || '0 Mins';
+
+  let overlap = null;
+  for (const lv of (window._myLeaves || [])) {
+    if (!['PENDING_PARENT', 'PENDING_WARDEN', 'APPROVED', 'OUT', 'OVERDUE'].includes(lv.status)) continue;
+    const lf = new Date(lv.from_dt + '+05:30'), lt = new Date(lv.to_dt + '+05:30');
+    if (f < lt && t > lf) { overlap = lv; break; }
+  }
+  if (overlap) {
+    box.className = 'lv-dur-bar bad';
+    box.innerHTML = `<span>Duration: <b>${esc(durTxt)}</b></span><b>⚠ Overlaps with active request ${esc(overlap._id)}</b>`;
+  } else {
+    box.className = 'lv-dur-bar ok';
+    box.innerHTML = `<span>Total Leave Duration</span><b>${esc(durTxt)}</b>`;
+  }
+  onLeaveFieldChange(durTxt, diffMs / 3600000);
+}
+
+function onLeaveFieldChange(durTxt = '', hours = null) {
+  const lt = v('l_type'), cat = v('l_cat'), dest = v('l_dest').trim(), emg = v('l_emg').trim();
+  const hasDoc = Boolean(window._leaveDoc && window._leaveDoc.data);
+  const emgLbl = $('#l_emgLbl'), docLbl = $('#l_docLbl'), guide = $('#l_aiGuide');
+  if (emgLbl) emgLbl.textContent = lt === 'Emergency Leave' ? 'Emergency Contact *' : 'Emergency Contact (optional)';
+  if (docLbl) docLbl.textContent = lt === 'Medical Leave'
+    ? 'Supporting Medical Document (Recommended — PDF / Image, max 1.5 MB)'
+    : 'Supporting Document (optional — PDF / Image, max 1.5 MB)';
+  if (!guide) return;
+
+  const tips = [];
+  if (lt === 'Medical Leave') tips.push(hasDoc ? 'Medical document attached — ready for parent & warden review.' : 'Medical Leave: Upload a clinic slip or doctor prescription if available.');
+  else if (lt === 'Emergency Leave') tips.push(emg ? 'Emergency contact noted. Mention brief emergency details in Explanation.' : 'Emergency Leave: Add an emergency contact number and clear urgency details.');
+  else if (lt === 'Home Leave') tips.push(dest ? 'Home Leave: Ensure expected return date & time match your travel plan.' : 'Home Leave: Enter your hometown destination and expected return date/time.');
+  else tips.push(`${lt}: Keep reason clear and concise for quick parent & warden approval.`);
+
+  if (cat === 'Day Out / Short Outing') tips.push('Day Out: Double-check departure and same-day return times.');
+  else if (cat === 'Overnight Leave') tips.push('Overnight Leave: Confirm complete departure and next-day return details.');
+  else tips.push('Multiple-Day Leave: Verify total days do not exceed hostel leave policy.');
+
+  if (hours !== null && hours > 0) {
+    if (cat === 'Day Out / Short Outing' && hours > 18) tips.push(`Note: Duration (${durTxt}) exceeds a day outing — consider Overnight or Multiple-Day Leave.`);
+    if (cat === 'Multiple-Day Leave' && hours < 20) tips.push(`Note: Duration (${durTxt}) is under 1 day — Day Out / Short Outing may fit better.`);
+  }
+  guide.innerHTML = `<b>🤖 Smart Leave Assistant</b>${tips.map(t => `<div>• ${esc(t)}</div>`).join('')}`;
+}
+
+function _collectLeaveAssistPayload(polishOnly = false) {
+  const { from_dt, to_dt } = _leaveIsoRange();
+  return {
+    leave_type: v('l_type'),
+    leave_category: v('l_cat'),
+    from_dt,
+    to_dt,
+    destination: v('l_dest').trim(),
+    reason: v('l_reason').trim(),
+    detailed_explanation: v('l_detail').trim(),
+    contact_number: v('l_contact').trim(),
+    emergency_contact: v('l_emg').trim(),
+    supporting_doc_name: window._leaveDoc ? window._leaveDoc.name : '',
+    has_supporting_doc: Boolean(window._leaveDoc && window._leaveDoc.data),
+    polish_only: polishOnly,
+  };
+}
+
+async function aiPolishLeaveReason() {
+  if (!v('l_reason').trim() && !v('l_detail').trim()) {
+    return toast('Enter a brief Reason for Leave first so AI can suggest clearer wording', 'err');
+  }
+  const r = await act(() => api('/ai/leave-assist', { method: 'POST', body: _collectLeaveAssistPayload(true) }));
   if (!r) return;
-  const pn = r.parent_notify || {};
-  if (pn.email === 'sent') toast('Outpass submitted & parent notified via email');
-  else if (pn.email === 'not_configured') toast('Outpass submitted (SMTP email not configured on server)', 'err');
-  else if (pn.email === 'no_address') toast('Outpass submitted (no parent email found in profile)', 'err');
-  else if (pn.email) toast('Outpass submitted, but parent email failed: ' + pn.email, 'err');
-  else toast('Outpass submitted successfully');
-  go('s_leave');
+  window._lastPolish = r;
+  const box = $('#l_aiPolishBox');
+  if (!box) return;
+  box.innerHTML = `<div class="lv-polish-box">
+    <b>✨ AI Suggested Wording (${esc(r.engine)})</b>
+    <div style="margin-top:6px"><small class="meta">Reason:</small> <b>${esc(r.suggested_reason)}</b></div>
+    <div style="margin-top:4px"><small class="meta">Explanation:</small> ${esc(r.suggested_explanation)}</div>
+    <div class="actions" style="margin-top:8px">
+      <button type="button" class="btn blue sm" onclick="applyLeaveAiWording()">Apply Suggested Wording</button>
+      <button type="button" class="btn ghost sm" onclick="$('#l_aiPolishBox').innerHTML=''">Dismiss</button>
+    </div>
+  </div>`;
+}
+
+function applyLeaveAiWording() {
+  const r = window._lastPolish;
+  if (!r) return;
+  if (r.suggested_reason && $('#l_reason')) $('#l_reason').value = r.suggested_reason;
+  if (r.suggested_explanation && $('#l_detail')) $('#l_detail').value = r.suggested_explanation;
+  if ($('#l_aiPolishBox')) $('#l_aiPolishBox').innerHTML = '';
+  toast('AI wording applied. You can edit any field before submitting');
+}
+
+async function reviewLeaveApplication() {
+  const btn = $('#lvReviewBtn');
+  if (btn) btn.disabled = true;
+  try {
+    const payload = _collectLeaveAssistPayload(false);
+    const r = await act(() => api('/ai/leave-assist', { method: 'POST', body: payload }));
+    if (!r) return;
+    const revBox = $('#l_reviewBox');
+    if (!r.ready) {
+      revBox.innerHTML = `<div class="insight risk" style="margin-bottom:12px"><b>Please fix the following before submitting:</b>${r.issues.map(i => `<div>• ${esc(i)}</div>`).join('')}${r.suggestions.length ? `<div style="margin-top:6px"><b>AI Suggestions:</b>${r.suggestions.map(s => `<div>• ${esc(s)}</div>`).join('')}</div>` : ''}</div>`;
+      return toast(r.issues[0], 'err');
+    }
+    revBox.innerHTML = '';
+
+    const u = S.user || {}, col = S.college || {};
+    window._leaveDraft = {
+      from_dt: payload.from_dt,
+      to_dt: payload.to_dt,
+      destination: payload.destination,
+      reason: payload.reason,
+      leave_type: payload.leave_type,
+      leave_category: payload.leave_category,
+      detailed_explanation: payload.detailed_explanation,
+      contact_number: payload.contact_number,
+      emergency_contact: payload.emergency_contact,
+      supporting_doc: window._leaveDoc ? window._leaveDoc.data : '',
+      supporting_doc_name: window._leaveDoc ? window._leaveDoc.name : '',
+    };
+
+    const tipsHtml = r.suggestions.length
+      ? `<div class="insight warn" style="margin-top:10px"><b>AI Recommendations:</b>${r.suggestions.map(s => `<div>• ${esc(s)}</div>`).join('')}</div>`
+      : `<div class="insight good" style="margin-top:10px"><b>✓ Verified by Smart Leave Assistant:</b> All required details, dates, and policy checks look good.</div>`;
+
+    const sumEl = $('#leaveSummaryWrap');
+    sumEl.innerHTML = `<div class="lv-summary-card">
+      <div class="item-h" style="align-items:center">
+        <div><h3 style="margin:0">Leave Application Summary</h3><div class="meta">Review your details carefully before sending to parent &amp; warden</div></div>
+        <span class="chip c-Active">${esc(r.duration_text)}</span>
+      </div>
+      <div class="lv-summary-grid">
+        <div class="lv-sum-item"><small>Student Name</small><b>${esc(u.name || '-')}</b></div>
+        <div class="lv-sum-item"><small>Roll Number</small><b>${esc(u.student_id || '-')}</b></div>
+        <div class="lv-sum-item"><small>College &amp; Hostel</small><span>${esc(col.name || u.college_name || '-')} · ${esc(u.block || '')} ${esc(u.room || '')}</span></div>
+        <div class="lv-sum-item"><small>Leave Type &amp; Category</small><b>${esc(payload.leave_type)} · ${esc(payload.leave_category)}</b></div>
+        <div class="lv-sum-item"><small>Departure</small><b>${fmt(payload.from_dt)}</b></div>
+        <div class="lv-sum-item"><small>Expected Return</small><b>${fmt(payload.to_dt)}</b></div>
+        <div class="lv-sum-item"><small>Duration</small><b>${esc(r.duration_text)}</b></div>
+        <div class="lv-sum-item"><small>Destination</small><b>${esc(payload.destination)}</b></div>
+        <div class="lv-sum-item"><small>Contact During Leave</small><span>${esc(payload.contact_number || u.phone || '-')}</span></div>
+        <div class="lv-sum-item"><small>Emergency Contact</small><span>${esc(payload.emergency_contact || '-')}</span></div>
+        <div class="lv-sum-item" style="grid-column:1/-1"><small>Reason for Leave</small><b>${esc(payload.reason)}</b></div>
+        ${payload.detailed_explanation ? `<div class="lv-sum-item" style="grid-column:1/-1"><small>Detailed Explanation</small><span>${esc(payload.detailed_explanation)}</span></div>` : ''}
+        ${payload.supporting_doc_name ? `<div class="lv-sum-item" style="grid-column:1/-1"><small>Supporting Document</small><span>📎 ${esc(payload.supporting_doc_name)}</span></div>` : ''}
+      </div>
+      ${tipsHtml}
+      <div class="actions" style="justify-content:space-between;margin-top:16px">
+        <button type="button" class="btn ghost" onclick="editLeaveApplication()">Edit Application</button>
+        <button type="button" class="btn blue" id="lvSubmitBtn" onclick="submitLeave()">Submit Leave Application</button>
+      </div>
+    </div>`;
+
+    $('#leaveFormWrap').classList.add('hidden');
+    sumEl.classList.remove('hidden');
+    $('#lvStep1')?.classList.remove('on');
+    $('#lvStep2')?.classList.add('on');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function editLeaveApplication() {
+  $('#leaveSummaryWrap')?.classList.add('hidden');
+  $('#leaveFormWrap')?.classList.remove('hidden');
+  $('#lvStep2')?.classList.remove('on');
+  $('#lvStep1')?.classList.add('on');
 }
 async function extDecide(id, approve) { if (await act(() => api(`/extensions/${id}/decision`, { method: 'POST', body: { approve } }), approve ? 'Extension approved' : 'Extension rejected')) go(S.view); }
 async function analyze() { const r = await act(() => api('/ai/complaint-analyze', { method: 'POST', body: { text: v('c_text') } })); if (r) $('#c_prev').innerHTML = `<div class="item"><b>AI understood:</b> ${chip(r.category)} priority <b>${r.priority}</b> · ${esc(r.location)}<div class="meta">Will be routed to ${esc(r.routed_to)} (${r.engine})</div></div>`; }
@@ -1086,21 +1849,26 @@ function renderProfileAttHtml(a) {
   const latestToday = todayList[0];
   const present = todayList.length > 0;
   const recs = a.records || [];
+  const bill = a.bill || null;
   return `<div class="att-profile-box">
     <div class="item-h" style="align-items:center;margin-bottom:10px">
-      <h3 style="margin:0">🍽️ Mess Attendance</h3>
-      <button type="button" class="btn ghost sm" onclick="refreshProfileAttendance()">↻ Sync</button>
+      <h3 style="margin:0">🍽️ Mess Attendance &amp; Bill</h3>
+      <div class="actions" style="margin:0">
+        <button type="button" class="btn ghost sm" onclick="refreshProfileAttendance()">↻ Sync</button>
+        <button type="button" class="btn blue sm" onclick="go('s_mess')">View Mess Bill ›</button>
+      </div>
     </div>
     <div class="att-status-banner ${present ? 'present' : ''}">
       <div>
         <b>Today (${esc(a.today || 'Today')}): ${present ? 'Present ✅' : 'Not recorded yet'}</b>
         <div class="meta">${present ? `${esc((latestToday.meal || '').toUpperCase())} · ${fmt(latestToday.time)}${latestToday.via ? ' · via ' + esc(latestToday.via) : ''}` : 'Show My QR Code to Mess Incharge to record today\'s attendance'}</div>
+        ${bill ? `<div class="meta" style="margin-top:4px">This Month: <b>${bill.present_days}</b> Present Day(s) · Bill: <b>${inr(bill.total_mess_fee)}</b> · Pending: <b style="color:${bill.pending_amount > 0 ? '#B91C1C' : '#065F46'}">${inr(bill.pending_amount)}</b></div>` : ''}
       </div>
       <span class="chip ${present ? 'c-Active' : 'c-PENDING'}">Month: ${esc(a.percent)}%</span>
     </div>
     <div class="meta" style="font-weight:700;margin-bottom:6px">Recent Attendance History</div>
     <div class="att-hist-list">
-      ${recs.slice(0, 6).map(r => `<div class="att-hist-row"><span><b>${esc(r.date)}</b> · ${esc((r.meal || '').toUpperCase())}</span><span class="meta">${fmt(r.time)}${r.via ? ' · ' + esc(r.via) : ''}</span></div>`).join('') || '<div class="meta">No attendance records yet.</div>'}
+      ${recs.slice(0, 6).map(r => `<div class="att-hist-row"><span><b>${esc(r.date)}</b> · ${esc((r.meal || '').toUpperCase())} · ${esc((r.status || 'PRESENT').toUpperCase())}</span><span class="meta">${fmt(r.time)}${r.via ? ' · ' + esc(r.via) : ''}</span></div>`).join('') || '<div class="meta">No attendance records yet.</div>'}
     </div>
   </div>`;
 }
@@ -1112,7 +1880,17 @@ async function refreshProfileAttendance() {
     wrap.innerHTML = renderProfileAttHtml(a);
   } catch { }
 }
-async function markAtt() { const r = await act(() => api('/mess/attendance', { method: 'POST', body: { roll: v('a_roll'), meal: v('a_meal') } })); if (r) { toast(r.name + ' marked present'); go('m_att'); } }
+async function markAtt() {
+  const r = await act(() => api('/mess/attendance', {
+    method: 'POST',
+    body: { roll: v('a_roll'), meal: v('a_meal'), date: v('a_date'), status: v('a_status') || 'PRESENT' },
+  }));
+  if (r) {
+    const b = r.bill || {};
+    toast(`${r.name} marked ${r.status} · Month Bill: ${inr(b.total_mess_fee || 0)} (${b.present_days || 0}d)`);
+    go('m_att');
+  }
+}
 async function refreshMessAttTable() {
   const wrap = $('#m_att_table');
   if (!wrap) return;
@@ -1414,9 +2192,11 @@ async function submitScannedToken(tok) {
     } else {
       const meal = v('scanMeal') || 'lunch';
       const r = await api('/mess/qr-scan', { method: 'POST', body: { token: tok, meal } });
+      const b = r.bill || {};
       box.innerHTML = `<div class="scan-res ok">
         <b>✅ Mess Attendance Marked (${esc(r.meal.toUpperCase())})</b><br>
-        <b>${esc(r.student_name)}</b> (${esc(r.roll || '-')}) · ${esc(r.date)}
+        <b>${esc(r.student_name)}</b> (${esc(r.roll || '-')}) · ${esc(r.date)}<br>
+        Updated Monthly Bill: <b>${inr(b.total_mess_fee || 0)}</b> (${b.present_days || 0} Present Day${(b.present_days || 0) === 1 ? '' : 's'})
       </div>`;
       toast(r.message);
       refreshMessAttTable();
@@ -1677,3 +2457,399 @@ async function sendChat() {
   }
 }
 boot();
+
+/* ---------- Smart Mess Fee Management Helpers & Modals ---------- */
+function switchMessFeeTab(tab) {
+  window._mfTab = tab;
+  if (window._mfState) window._mfState.tab = tab;
+  document.querySelectorAll('#mfTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
+  ['billing', 'verify', 'settings', 'reports'].forEach(t => {
+    const el = $('#mfTab' + t[0].toUpperCase() + t.slice(1));
+    if (el) el.classList.toggle('hidden', t !== tab);
+  });
+}
+
+function openPayMessModal() {
+  const ov = window._stuMessData;
+  if (!ov) return;
+  const u = S.user || {}, col = S.college || {};
+  const bill = ov.bill || {}, ps = ov.payment_settings || {};
+  const monthDue = Number(bill.month_pending || 0);
+  const prevDue = Number(bill.previous_dues || 0);
+  const totalDue = Number(bill.pending_amount || 0);
+  const canPartial = ps.partial_payments_enabled !== false;
+
+  const qrHtml = ps.qr_image
+    ? `<img src="${ps.qr_image}" alt="Mess Incharge Payment QR Code">`
+    : (ps.upi_qr_svg ? ps.upi_qr_svg : `<div class="empty" style="padding:14px">Mess Incharge has not configured a payment QR yet.</div>`);
+
+  modal(`<div class="pay-modal">
+    <div class="qr-modal-head" style="text-align:left;margin-bottom:14px">
+      <h3 style="justify-content:flex-start">💳 Pay Mess Fee · ${esc(fmtMonth(bill.month))}</h3>
+      <div class="qr-stu">${esc(u.name || '')} · Roll: ${esc(u.student_id || '-')} · ${esc(col.name || u.college_name || '')}</div>
+    </div>
+
+    <div class="pay-summary-box">
+      <div><span>Monthly Bill (${bill.present_days || 0}d × ${inr(bill.daily_fee || 110)})</span><b>${inr(bill.total_mess_fee || 0)}</b></div>
+      <div><span>Amount Already Paid</span><b style="color:#065F46">${inr(bill.amount_paid || 0)}</b></div>
+      ${prevDue > 0 ? `<div><span>Previous Unpaid Dues</span><b style="color:#B45309">${inr(prevDue)}</b></div>` : ''}
+      <div class="pay-due-row"><span>Remaining Due</span><b id="pmDueText" style="color:${totalDue > 0 ? '#B91C1C' : '#065F46'}">${inr(totalDue)}</b></div>
+    </div>
+
+    ${totalDue <= 0 ? `
+      <div class="insight good" style="margin-top:12px">✅ You have no pending dues for ${esc(fmtMonth(bill.month))}.</div>
+      <div class="actions" style="justify-content:flex-end"><button type="button" class="btn blue" onclick="closeModal()">Close</button></div>
+    ` : `
+      <div class="pay-qr-card">
+        <div class="pay-qr-img">${qrHtml}</div>
+        <div class="pay-qr-info">
+          <b>${esc(ps.payee_name || 'Mess Account')}</b>
+          ${ps.upi_id ? `<div class="meta">UPI ID: <code>${esc(ps.upi_id)}</code> <button type="button" class="btn ghost sm" onclick="copyText('${esc(ps.upi_id)}','UPI ID copied')">Copy</button></div>` : ''}
+          <p class="meta" style="margin-top:6px">${esc(ps.payment_instructions || 'Scan QR via any UPI app and submit your UPI Transaction ID below.')}</p>
+        </div>
+      </div>
+
+      ${prevDue > 0 && monthDue > 0 ? `
+        <label class="pay-check">
+          <input type="checkbox" id="pm_inc_prev" checked onchange="togglePayPrevDue()">
+          <span>Include Previous Unpaid Dues (${inr(prevDue)}) in this payment</span>
+        </label>` : `<input type="hidden" id="pm_inc_prev" value="1">`}
+
+      <div class="row">
+        <div>
+          <label>Amount to Pay (₹) *</label>
+          <input id="pm_amt" type="number" step="0.01" min="1" max="${totalDue}" value="${totalDue}" ${canPartial ? '' : 'readonly'}>
+          <div class="meta">${canPartial ? 'Full or partial payment allowed' : 'Partial payments disabled by Mess Incharge'}</div>
+        </div>
+        <div>
+          <label>UPI Transaction ID / UTR *</label>
+          <input id="pm_tx" placeholder="e.g. 435219876543" maxlength="64">
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label>Payment Screenshot (optional)</label>
+          <input id="pm_proof" type="file" accept="image/*">
+        </div>
+        <div>
+          <label>Payment App / Notes (optional)</label>
+          <input id="pm_notes" placeholder="GPay / PhonePe / Paytm">
+        </div>
+      </div>
+      <div class="insight warn" style="margin-top:10px">🔒 Security: Submitted UPI transactions remain <b>PENDING</b> until verified by your Mess Incharge.</div>
+      <div class="actions" style="justify-content:flex-end">
+        <button type="button" class="btn ghost" onclick="closeModal()">Cancel</button>
+        <button type="button" class="btn blue" id="pmSubmitBtn" onclick="submitStudentMessPayment()">Submit Payment for Verification</button>
+      </div>
+    `}
+  </div>`);
+}
+
+function togglePayPrevDue() {
+  const ov = window._stuMessData;
+  if (!ov) return;
+  const bill = ov.bill || {};
+  const cb = $('#pm_inc_prev');
+  const inc = cb && cb.type === 'checkbox' ? cb.checked : true;
+  const due = inc ? Number(bill.pending_amount || 0) : Number(bill.month_pending || 0);
+  if ($('#pmDueText')) $('#pmDueText').textContent = inr(due);
+  if ($('#pm_amt')) { $('#pm_amt').max = due; $('#pm_amt').value = due; }
+}
+
+async function submitStudentMessPayment() {
+  const ov = window._stuMessData;
+  if (!ov) return;
+  const btn = $('#pmSubmitBtn');
+  const tx = v('pm_tx').trim();
+  const amt = parseFloat(v('pm_amt'));
+  if (!amt || amt <= 0) return toast('Enter a valid payment amount', 'err');
+  if (!tx || tx.length < 6) return toast('Enter your UPI Transaction ID / UTR (min 6 characters)', 'err');
+
+  const cb = $('#pm_inc_prev');
+  const includePrev = cb ? (cb.type === 'checkbox' ? cb.checked : true) : true;
+  let proof = '';
+  const f = ($('#pm_proof') && $('#pm_proof').files) ? $('#pm_proof').files[0] : null;
+  if (f) {
+    try { proof = await readImageDataUrl(f); }
+    catch (e) { return toast(e.message, 'err'); }
+  }
+  if (btn) btn.disabled = true;
+  try {
+    const r = await act(() => api('/mess/payments', {
+      method: 'POST',
+      body: {
+        billing_month: ov.month,
+        amount: amt,
+        transaction_id: tx,
+        include_previous_dues: includePrev,
+        notes: v('pm_notes').trim(),
+        proof_image: proof,
+      },
+    }), 'Payment submitted (PENDING verification by Mess Incharge)');
+    if (r) { closeModal(); go('s_mess', ov.month); }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function renderMessBillingTable(list) {
+  return `<table>
+    <tr>
+      <th>Student Name</th><th>Roll Number</th><th>Department</th><th>Hostel</th><th>Room</th>
+      <th>Present Days</th><th>Daily Fee</th><th>Total Bill</th><th>Amount Paid</th><th>Pending Due</th><th>Payment Status</th><th>Details</th>
+    </tr>
+    ${(list || []).map(b => `<tr class="mf-row" onclick="openStaffStudentBillModal('${esc(b.student_id)}')">
+      <td><b>${esc(b.student_name)}</b></td>
+      <td><code>${esc(b.roll || '-')}</code></td>
+      <td>${esc(b.department || '-')}</td>
+      <td>${esc(b.hostel || '-')}${b.block ? ` <span class="meta">(${esc(b.block)})</span>` : ''}</td>
+      <td>${esc(b.room || '-')}</td>
+      <td><b>${b.present_days}</b>d</td>
+      <td>${inr(b.daily_fee)}</td>
+      <td><b>${inr(b.total_mess_fee)}</b></td>
+      <td style="color:#065F46">${inr(b.amount_paid)}</td>
+      <td style="color:${b.pending_amount > 0 ? '#B91C1C' : '#065F46'}"><b>${inr(b.pending_amount)}</b>${b.previous_dues > 0 ? `<div class="meta">Prev: ${inr(b.previous_dues)}</div>` : ''}</td>
+      <td>${chip(b.status)}</td>
+      <td><button type="button" class="btn ghost sm" onclick="event.stopPropagation();openStaffStudentBillModal('${esc(b.student_id)}')">View</button></td>
+    </tr>`).join('') || '<tr><td colspan=12>No matching student billing records</td></tr>'}
+  </table>`;
+}
+
+function filterMessBilling() {
+  const st = window._mfState;
+  if (!st || !st.dash) return;
+  const q = v('mfSearch').toLowerCase().trim();
+  const ho = v('mfHostel'), bl = v('mfBlock'), rm = v('mfRoom'), dp = v('mfDept'), ps = v('mfStatus');
+  const rows = (st.dash.bills || []).filter(b => {
+    if (q && !`${b.student_name} ${b.roll}`.toLowerCase().includes(q)) return false;
+    if (ho && b.hostel !== ho) return false;
+    if (bl && b.block !== bl) return false;
+    if (rm && b.room !== rm) return false;
+    if (dp && b.department !== dp) return false;
+    if (ps && b.status !== ps) return false;
+    return true;
+  });
+  const wrap = $('#mfBillingTableWrap');
+  if (wrap) wrap.innerHTML = renderMessBillingTable(rows);
+}
+
+function renderMessPaymentTable(list) {
+  return `<table>
+    <tr><th>Student Name</th><th>Roll Number</th><th>Transaction ID</th><th>Amount</th><th>Payment Date</th><th>Billing Month</th><th>Proof</th><th>Status</th><th>Actions</th></tr>
+    ${(list || []).map(p => {
+      const vst = (p.verification_status || 'PENDING').toUpperCase();
+      return `<tr>
+        <td><b>${esc(p.student_name)}</b></td>
+        <td><code>${esc(p.roll || '-')}</code></td>
+        <td><code>${esc(p.transaction_id)}</code></td>
+        <td><b>${inr(p.amount)}</b></td>
+        <td>${fmt(p.payment_date)}</td>
+        <td>${esc(fmtMonth(p.billing_month))}</td>
+        <td>${p.proof_image ? `<button type="button" class="btn ghost sm" onclick="viewMessPaymentModal('${esc(p._id)}')">🖼 View Proof</button>` : '<span class="meta">None</span>'}</td>
+        <td>${chip(vst === 'VERIFIED' ? 'APPROVED' : vst)}</td>
+        <td style="white-space:nowrap">
+          <button type="button" class="btn ghost sm" onclick="viewMessPaymentModal('${esc(p._id)}')">Details</button>
+          ${vst === 'PENDING' ? `
+            <button type="button" class="btn mint sm" onclick="verifyMessPayment('${esc(p._id)}', true)">Verify</button>
+            <button type="button" class="btn red sm" onclick="verifyMessPayment('${esc(p._id)}', false)">Reject</button>
+          ` : ''}
+        </td>
+      </tr>`;
+    }).join('') || '<tr><td colspan=9>No payment transactions found</td></tr>'}
+  </table>`;
+}
+
+function filterMessPayments() {
+  const st = window._mfState;
+  if (!st) return;
+  const q = v('mfPaySearch').toLowerCase().trim(), ps = v('mfPayStatus');
+  const rows = (st.pays || []).filter(p => {
+    if (q && !`${p.student_name} ${p.roll} ${p.transaction_id}`.toLowerCase().includes(q)) return false;
+    if (ps && (p.verification_status || 'PENDING').toUpperCase() !== ps) return false;
+    return true;
+  });
+  const wrap = $('#mfVerifyTableWrap');
+  if (wrap) wrap.innerHTML = renderMessPaymentTable(rows);
+}
+
+function viewMessPaymentModal(pid) {
+  const p = ((window._mfState && window._mfState.pays) || []).find(x => x._id === pid);
+  if (!p) return;
+  const vst = (p.verification_status || 'PENDING').toUpperCase();
+  modal(`<h3>Payment Transaction Details</h3>
+    <div class="pay-summary-box" style="margin-top:10px">
+      <div><span>Student</span><b>${esc(p.student_name)} (${esc(p.roll || '-')})</b></div>
+      <div><span>Billing Month</span><b>${esc(fmtMonth(p.billing_month))} (${esc(p.billing_month)})</b></div>
+      <div><span>Transaction ID</span><code>${esc(p.transaction_id)}</code></div>
+      <div><span>Amount</span><b>${inr(p.amount)}</b></div>
+      <div><span>Submitted</span><span>${fmt(p.payment_date)}</span></div>
+      <div><span>Verification Status</span>${chip(vst === 'VERIFIED' ? 'APPROVED' : vst)}</div>
+      ${p.verified_by ? `<div><span>Processed By</span><span>${esc(p.verified_by)} · ${fmt(p.verified_at)}</span></div>` : ''}
+      ${p.notes ? `<div><span>Notes</span><span>${esc(p.notes)}</span></div>` : ''}
+      ${p.rejection_reason ? `<div><span>Rejection Reason</span><span style="color:#B91C1C">${esc(p.rejection_reason)}</span></div>` : ''}
+    </div>
+    ${p.proof_image ? `<div style="margin-top:12px;text-align:center"><img src="${p.proof_image}" alt="Payment Proof" style="max-width:100%;max-height:280px;border-radius:12px;border:1px solid var(--line)"></div>` : ''}
+    <div class="actions" style="justify-content:flex-end">
+      ${vst === 'PENDING' ? `
+        <button type="button" class="btn red sm" onclick="verifyMessPayment('${esc(p._id)}', false, true)">Reject Payment</button>
+        <button type="button" class="btn mint sm" onclick="verifyMessPayment('${esc(p._id)}', true, true)">Verify Payment</button>
+      ` : ''}
+      <button type="button" class="btn ghost" onclick="closeModal()">Close</button>
+    </div>`);
+}
+
+async function verifyMessPayment(pid, approve, fromModal = false) {
+  let reason = '';
+  if (!approve) {
+    const inp = prompt('Reason for rejecting this payment (optional):');
+    if (inp === null) return;
+    reason = inp.trim();
+  }
+  const r = await act(() => api(`/mess/payments/${pid}/verify`, { method: 'POST', body: { approve, reason } }), approve ? 'Payment verified and student bill updated' : 'Payment rejected');
+  if (r) {
+    if (fromModal) closeModal();
+    window._mfTab = 'verify';
+    go('m_fee', (window._mfState && window._mfState.month) || '');
+  }
+}
+
+async function openStaffStudentBillModal(studentId, monthOverride = '') {
+  const m = monthOverride || (window._mfState && window._mfState.month) || '';
+  const d = await act(() => api(`/mess/billing/student/${encodeURIComponent(studentId)}` + (m ? '?month=' + encodeURIComponent(m) : '')));
+  if (!d) return;
+  const stu = d.student || {}, bill = d.bill || {}, att = d.attendance || {};
+  const todayIso = todayIstDate();
+  modal(`<div class="staff-stu-modal">
+    <div class="qr-modal-head" style="text-align:left;margin-bottom:14px">
+      <h3 style="justify-content:flex-start">${esc(stu.name || '')} (${esc(stu.student_id || '-')})</h3>
+      <div class="qr-stu">${esc(stu.branch || '-')} · ${esc(stu.hostel || '-')} ${esc(stu.block || '')} Room ${esc(stu.room || '-')} · ${esc(stu.phone || '')}</div>
+    </div>
+
+    <div class="mess-kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr));margin-bottom:14px">
+      <div class="mess-kpi ok"><small>Present Days</small><b>${bill.present_days || 0}</b></div>
+      <div class="mess-kpi"><small>Absent Days</small><b>${bill.absent_days || 0}</b></div>
+      <div class="mess-kpi"><small>Daily Charge</small><b>${inr(bill.daily_fee || 110)}</b></div>
+      <div class="mess-kpi pri"><small>Total Bill</small><b>${inr(bill.total_mess_fee || 0)}</b></div>
+      <div class="mess-kpi ok"><small>Amount Paid</small><b>${inr(bill.amount_paid || 0)}</b></div>
+      <div class="mess-kpi bad"><small>Pending Due</small><b>${inr(bill.pending_amount || 0)}</b></div>
+    </div>
+
+    <div class="item" style="background:#F8FAFC">
+      <b>Mark / Correct Daily Attendance (Recalculates Bill Immediately)</b>
+      <div class="row" style="margin-top:6px">
+        <div><label style="margin-top:4px">Date</label><input id="sd_date" type="date" value="${todayIso}" max="${todayIso}"></div>
+        <div><label style="margin-top:4px">Status</label><select id="sd_status"><option value="PRESENT">PRESENT</option><option value="ABSENT">ABSENT</option></select></div>
+      </div>
+      <label style="margin-top:6px">Reason (optional)</label><input id="sd_reason" placeholder="Correction note">
+      <div class="actions"><button type="button" class="btn blue sm" onclick="staffUpdateDailyAtt('${esc(stu._id)}')">Update Attendance &amp; Recalculate</button></div>
+    </div>
+
+    <h4 style="margin:12px 0 6px">Attendance Log (${esc(fmtMonth(bill.month))})</h4>
+    <div style="max-height:170px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:8px">
+      ${(att.daily_breakdown || []).map(x => `<div class="att-hist-row" style="margin-bottom:6px">
+        <span><b>${esc(x.date)}</b> · ${chip(x.status === 'PRESENT' ? 'Active' : 'REJECTED')} <span class="meta">${x.meals && x.meals.length ? x.meals.join(', ') : ''}</span></span>
+        <span>
+          <button type="button" class="btn ghost sm" onclick="staffQuickToggleDate('${esc(stu._id)}','${esc(x.date)}','${x.status === 'PRESENT' ? 'ABSENT' : 'PRESENT'}')">${x.status === 'PRESENT' ? 'Set ABSENT' : 'Set PRESENT'}</button>
+        </span>
+      </div>`).join('') || '<div class="meta">No attendance entries for this month.</div>'}
+    </div>
+
+    <h4 style="margin:12px 0 6px">Payment Transactions (${(d.payments || []).length})</h4>
+    <div style="max-height:150px;overflow:auto">
+      <table>
+        <tr><th>Date</th><th>Month</th><th>Amount</th><th>TXN ID</th><th>Status</th></tr>
+        ${(d.payments || []).map(p => `<tr><td>${fmt(p.payment_date)}</td><td>${esc(p.billing_month)}</td><td>${inr(p.amount)}</td><td><code>${esc(p.transaction_id)}</code></td><td>${chip(p.verification_status === 'VERIFIED' ? 'APPROVED' : p.verification_status)}</td></tr>`).join('') || '<tr><td colspan=5>No payments yet</td></tr>'}
+      </table>
+    </div>
+
+    <h4 style="margin:12px 0 6px">Month-wise Billing History</h4>
+    <div style="max-height:150px;overflow:auto">
+      <table>
+        <tr><th>Month</th><th>Present</th><th>Bill</th><th>Paid</th><th>Pending</th><th>Status</th></tr>
+        ${(d.billing_history || []).map(h => `<tr><td><a href="#" onclick="openStaffStudentBillModal('${esc(stu._id)}','${esc(h.month)}');return false" style="color:var(--blue);font-weight:700">${esc(fmtMonth(h.month))}</a></td><td>${h.present_days}d</td><td>${inr(h.total_mess_fee)}</td><td>${inr(h.amount_paid)}</td><td>${inr(h.month_pending)}</td><td>${chip(h.status)}</td></tr>`).join('')}
+      </table>
+    </div>
+
+    <div class="actions" style="justify-content:flex-end"><button type="button" class="btn blue" onclick="closeModal()">Close</button></div>
+  </div>`);
+}
+
+async function staffUpdateDailyAtt(studentId) {
+  const r = await act(() => api('/mess/attendance/daily', {
+    method: 'POST',
+    body: { student_id: studentId, date: v('sd_date'), status: v('sd_status'), reason: v('sd_reason') },
+  }), 'Attendance updated & monthly bill recalculated');
+  if (r) {
+    await openStaffStudentBillModal(studentId, (v('sd_date') || '').slice(0, 7));
+    if (S.view === 'm_fee') go('m_fee', (window._mfState && window._mfState.month) || '');
+  }
+}
+
+async function staffQuickToggleDate(studentId, date, newStatus) {
+  const r = await act(() => api('/mess/attendance/daily', {
+    method: 'POST',
+    body: { student_id: studentId, date, status: newStatus, reason: 'Corrected in billing details' },
+  }), `Marked ${newStatus} for ${date}`);
+  if (r) {
+    await openStaffStudentBillModal(studentId, date.slice(0, 7));
+    if (S.view === 'm_fee') go('m_fee', (window._mfState && window._mfState.month) || '');
+  }
+}
+
+async function previewMessQrUpload(input) {
+  const f = input && input.files && input.files[0];
+  if (!f) return;
+  try {
+    const dataUrl = await readImageDataUrl(f);
+    window._pendingMessQr = dataUrl;
+    if ($('#msQrPreview')) $('#msQrPreview').innerHTML = `<img src="${dataUrl}" alt="Uploaded Mess Payment QR">`;
+  } catch (e) {
+    toast(e.message, 'err');
+    input.value = '';
+  }
+}
+
+async function clearMessQrImage() {
+  const r = await act(() => api('/mess/settings', {
+    method: 'PUT',
+    body: {
+      upi_id: v('ms_upi').trim(),
+      payee_name: v('ms_payee').trim(),
+      daily_fee: +v('ms_fee') || 110,
+      partial_payments_enabled: v('ms_partial') === 'true',
+      payment_instructions: v('ms_instr').trim(),
+      qr_image: '',
+    },
+  }), 'Uploaded QR removed');
+  if (r) { window._pendingMessQr = null; window._mfTab = 'settings'; go('m_fee', (window._mfState && window._mfState.month) || ''); }
+}
+
+async function saveMessSettingsForm() {
+  const body = {
+    upi_id: v('ms_upi').trim(),
+    payee_name: v('ms_payee').trim(),
+    daily_fee: parseFloat(v('ms_fee')) || 110,
+    partial_payments_enabled: v('ms_partial') === 'true',
+    payment_instructions: v('ms_instr').trim(),
+  };
+  if (typeof window._pendingMessQr === 'string') body.qr_image = window._pendingMessQr;
+  const r = await act(() => api('/mess/settings', { method: 'PUT', body }), 'Mess payment settings saved');
+  if (r) { window._pendingMessQr = null; window._mfTab = 'settings'; go('m_fee', (window._mfState && window._mfState.month) || ''); }
+}
+
+async function downloadMessCsv(month = '') {
+  try {
+    const res = await fetch(API + '/mess/reports/csv' + (month ? '?month=' + encodeURIComponent(month) : ''), {
+      headers: S.token ? { Authorization: 'Bearer ' + S.token } : {},
+    });
+    if (!res.ok) throw new Error('Could not download CSV report');
+    const txt = await res.text();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([txt], { type: 'text/csv;charset=utf-8' }));
+    a.download = `mess_fee_report_${month || 'current'}.csv`;
+    a.click();
+    toast('CSV report downloaded');
+  } catch (e) {
+    toast(e.message, 'err');
+  }
+}

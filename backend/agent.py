@@ -4,6 +4,7 @@ from urllib.parse import urlparse
 from datetime import datetime, timedelta
 from db import db, new_id, lookup_student_csv
 from notify import notify, notify_role, send_email, send_sms, now_iso
+from time_sync import now_ist
 
 DEFAULTS = {"parent_required": True, "grace_minutes": 15, "max_days": 7, "reminder_minutes": 30, "auto_approve_hours": 0}
 ACTIVE = ["PENDING_PARENT", "PENDING_WARDEN", "APPROVED", "OUT", "OVERDUE"]
@@ -141,19 +142,44 @@ def start_leave_workflow(student, d, base_url=None):
         raise ValueError("Destination and reason are required")
     if t <= f:
         raise ValueError("Return time must be after the leave start time")
-    if f < datetime.now() - timedelta(minutes=30):
+    if f < now_ist() - timedelta(minutes=30):
         raise ValueError("Leave start time cannot be in the past")
     if (t - f).days > s["max_days"]:
         raise ValueError(f"Leave cannot be longer than {s['max_days']} days. Contact the warden")
     for l in db.leaves.find({"student_id": student["_id"], "status": {"$in": ACTIVE}}):
         if f < datetime.fromisoformat(l["to_dt"]) and t > datetime.fromisoformat(l["from_dt"]):
             raise ValueError(f"You already have an active request ({l['_id']}) for these dates")
+    doc_data = (d.get("supporting_doc") or "").strip()
+    if doc_data and len(doc_data) > 2_200_000:
+        raise ValueError("Supporting document must be under 1.5 MB")
+    total_mins = max(0, int((t - f).total_seconds() // 60))
+    d_days, rem_m = divmod(total_mins, 1440)
+    d_hrs, d_mins = divmod(rem_m, 60)
+    dur_parts = []
+    if d_days:
+        dur_parts.append(f"{d_days} Day{'s' if d_days != 1 else ''}")
+    if d_hrs:
+        dur_parts.append(f"{d_hrs} Hour{'s' if d_hrs != 1 else ''}")
+    if d_mins and not d_days:
+        dur_parts.append(f"{d_mins} Min{'s' if d_mins != 1 else ''}")
+    duration_text = " ".join(dur_parts) if dur_parts else "0 Mins"
+
     contact = _resolve_parent_contact(student)
     pname, pemail, pphone = contact["parent_name"], contact["parent_email"], contact["parent_phone"]
     leave = {"_id": new_id("LV"), "college_id": cid, "student_id": student["_id"], "student_name": student["name"],
              "roll": student.get("student_id"), "block": student.get("block"), "room": student.get("room"),
+             "department": student.get("branch") or "", "hostel": student.get("hostel") or "",
              "from_dt": d["from_dt"], "to_dt": d["to_dt"], "destination": d["destination"].strip(),
-             "reason": d["reason"].strip(), "status": "", "parent_status": "NOT_REQUIRED", "warden_status": "PENDING",
+             "reason": d["reason"].strip(),
+             "leave_type": (d.get("leave_type") or "Home Leave").strip(),
+             "leave_category": (d.get("leave_category") or "Overnight Leave").strip(),
+             "detailed_explanation": (d.get("detailed_explanation") or "").strip(),
+             "contact_number": (d.get("contact_number") or student.get("phone") or "").strip(),
+             "emergency_contact": (d.get("emergency_contact") or student.get("emergency_contact") or pphone or "").strip(),
+             "supporting_doc": doc_data,
+             "supporting_doc_name": (d.get("supporting_doc_name") or "").strip(),
+             "duration_text": duration_text,
+             "status": "", "parent_status": "NOT_REQUIRED", "warden_status": "PENDING",
              "pass_code": None, "parent_name": pname, "parent_email": pemail,
              "parent_phone": pphone, "parent_token": None, "parent_link": None,
              "exit_time": None, "return_time": None, "created_at": now_iso(), "agent_log": []}
@@ -257,7 +283,7 @@ def _gate_log(leave, action, when, guard):
 def mark_exit(leave, guard, force=False):
     if leave["status"] != "APPROVED":
         raise ValueError(f"Cannot mark exit: status is {leave['status']}")
-    now = datetime.now()
+    now = now_ist()
     early = now < datetime.fromisoformat(leave["from_dt"]) - timedelta(minutes=60)
     if early and not force:
         raise ValueError("This pass starts later. Confirm to mark an early exit")
@@ -275,7 +301,7 @@ def mark_return(leave, guard):
         raise ValueError(f"Student is not marked outside (status {leave['status']})")
     cid = leave.get("college_id")
     leave["return_time"] = now_iso()
-    late = max(0, int((datetime.now() - datetime.fromisoformat(leave["to_dt"])).total_seconds() // 60))
+    late = max(0, int((now_ist() - datetime.fromisoformat(leave["to_dt"])).total_seconds() // 60))
     leave["late_minutes"] = late; leave["status"] = "RETURNED"
     log(leave, "gate_return", f"Return marked by {guard['name']} ({late} min late)" if late else f"Return marked by {guard['name']} on time")
     _gate_log(leave, "RETURN", leave["return_time"], guard)
@@ -310,7 +336,7 @@ def extension_decision(ext, warden, approve):
     db.extensions.replace_one({"_id": ext["_id"]}, ext)
     if approve:
         leave["to_dt"] = ext["requested_time"]
-        if leave["status"] == "OVERDUE" and datetime.fromisoformat(leave["to_dt"]) > datetime.now():
+        if leave["status"] == "OVERDUE" and datetime.fromisoformat(leave["to_dt"]) > now_ist():
             leave["status"] = "OUT"
         log(leave, "update_return_time", f"Return time updated to {leave['to_dt']} by {warden['name']}")
     else:
@@ -324,7 +350,7 @@ def check_overdue():
         cid = l.get("college_id")
         s = settings(cid)
         grace = timedelta(minutes=s["grace_minutes"])
-        if datetime.now() > datetime.fromisoformat(l["to_dt"]) + grace:
+        if now_ist() > datetime.fromisoformat(l["to_dt"]) + grace:
             l["status"] = "OVERDUE"
             log(l, "mark_overdue", f"Not back by {l['to_dt']} (+{int(grace.total_seconds()//60)} min grace)")
             save(l)
@@ -340,7 +366,7 @@ def check_reminders():
         mins = settings(l.get("college_id"))["reminder_minutes"]
         if not mins:
             continue
-        if not l.get("reminder_sent") and datetime.now() - datetime.fromisoformat(l["created_at"]) >= timedelta(minutes=mins):
+        if not l.get("reminder_sent") and now_ist() - datetime.fromisoformat(l["created_at"]) >= timedelta(minutes=mins):
             remind_parent(l, auto=True)
 
 

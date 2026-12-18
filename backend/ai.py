@@ -3,6 +3,7 @@ Uses the Claude API when ANTHROPIC_API_KEY is set; otherwise a built-in retrieva
 import os, re, json, requests
 from datetime import datetime, timedelta, time as dtime
 from db import db
+from time_sync import now_ist
 
 KEY = os.getenv("ANTHROPIC_API_KEY")
 GEMINI_KEY = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
@@ -95,14 +96,14 @@ def retrieve(q, k=3, college_id=None):
     return [d for _, d in sorted(scored, key=lambda x: -x[0])[:k]]
 
 def today_menu(college_id=None):
-    day = datetime.now().strftime("%A")
+    day = now_ist().strftime("%A")
     if college_id:
         m = db.menus.find_one({"college_id": college_id, "day": day})
         if m: return m
     return db.menus.find_one({"_id": day})
 
 def attendance_pct(uid):
-    now = datetime.now(); month = now.strftime("%Y-%m")
+    now = now_ist(); month = now.strftime("%Y-%m")
     n = db.mess_attendance.count_documents({"student_id": uid, "date": {"$regex": "^" + month}})
     return min(100, round(n * 100 / max(1, now.day * 3)))
 
@@ -290,6 +291,10 @@ def _ctx_campusadmin(user, q):
     anns = list(db.announcements.find({"college_id": cid}).sort("created_at", -1).limit(5))
     sett = db.settings.find_one({"_id": f"main_{cid}"}) or {}
 
+    import mess_billing as MB
+    mess_dash = MB.get_college_billing_dashboard(cid, MB.current_month())
+    ms = mess_dash.get("summary") or {}
+
     active_stu = sum(1 for s in students if s.get("claimed"))
     pending_stu = len(students) - active_stu
     staff_roles = {}
@@ -315,6 +320,10 @@ def _ctx_campusadmin(user, q):
         f"pending warden {sum(1 for l in leaves if l.get('status')=='PENDING_WARDEN')}, approved {sum(1 for l in leaves if l.get('status')=='APPROVED')}, "
         f"outside {sum(1 for l in leaves if l.get('status')=='OUT')}, overdue {sum(1 for l in leaves if l.get('status')=='OVERDUE')}"
     )
+    ctx.append(
+        f"Mess Billing ({mess_dash.get('month')}): Revenue ₹{ms.get('total_revenue', 0)}, Collected ₹{ms.get('total_collected', 0)}, "
+        f"Pending Dues ₹{ms.get('total_pending_dues', 0)}, Pending Payment Verifications={ms.get('pending_verifications', 0)}"
+    )
     ctx.append(f"Complaints: total {len(complaints)}, open {len(comp_open)}, resolved {len(complaints) - len(comp_open)}" + (f" | Open by category: {comp_cats}" if comp_cats else ""))
     for c in comp_open[:5]:
         ctx.append(f"Open complaint {c['_id']}: {c.get('category')} ({c.get('priority')}) by {c.get('student_name')} status {c.get('status')} routed to {c.get('assigned_to')}")
@@ -326,7 +335,7 @@ def _ctx_campusadmin(user, q):
     for d in db.knowledge.find({"college_id": cid}):
         if "mess" not in d["title"].lower() and "menu" not in d["title"].lower():
             ctx.append(f"[Knowledge: {d['title']}] {d['text']}")
-    return ctx, {"col": col, "students": students, "active_stu": active_stu, "pending_stu": pending_stu, "staff": staff, "hostels": hostels, "comp_open": comp_open, "leaves": leaves}
+    return ctx, {"col": col, "students": students, "active_stu": active_stu, "pending_stu": pending_stu, "staff": staff, "hostels": hostels, "comp_open": comp_open, "leaves": leaves, "mess_summary": ms, "mess_month": mess_dash.get("month")}
 
 
 def _ctx_wardenmate(user, q):
@@ -406,9 +415,13 @@ def _ctx_messmate(user, q):
     cid = user.get("college_id")
     m = today_menu(cid)
     week = list(db.menus.find({"college_id": cid}))
-    day_str = datetime.now().strftime("%Y-%m-%d")
+    day_str = now_ist().strftime("%Y-%m-%d")
     att = list(db.mess_attendance.find({"college_id": cid, "date": day_str}).sort("time", -1))
     fb = list(db.feedback.find({"college_id": cid}).sort("created_at", -1))
+
+    import mess_billing as MB
+    mess_dash = MB.get_college_billing_dashboard(cid, MB.current_month())
+    ms = mess_dash.get("summary") or {}
 
     meal_counts = {"breakfast": 0, "lunch": 0, "snacks": 0, "dinner": 0}
     for a in att:
@@ -430,13 +443,18 @@ def _ctx_messmate(user, q):
     for d in week:
         ctx.append(f"Weekly menu [{d.get('day') or d['_id']}]: B={d.get('breakfast')} | L={d.get('lunch')} | S={d.get('snacks')} | D={d.get('dinner')}")
     ctx.append(f"Today's ({day_str}) mess attendance total: {len(att)} | Breakdown: {meal_counts}")
+    ctx.append(
+        f"Mess Fee Summary ({mess_dash.get('month')}): Daily Fee=₹{mess_dash.get('daily_fee', 110)}, Present Today={ms.get('present_today', 0)}, "
+        f"Total Revenue=₹{ms.get('total_revenue', 0)}, Collected=₹{ms.get('total_collected', 0)}, Pending Dues=₹{ms.get('total_pending_dues', 0)}, "
+        f"Pending Verifications={ms.get('pending_verifications', 0)}"
+    )
     ctx.append(f"Feedback total: {len(fb)} | Average ratings: {avgs or 'No ratings yet'} | Repeated issues: {issues or 'None'}")
     for f in fb[:8]:
         ctx.append(f"Feedback {f['_id']}: {f.get('meal')} {f.get('rating')}★ by {f.get('student_name')} on {f.get('date')} - \"{f.get('remarks', '')}\"" + (f" [Reply: {f.get('response')}]" if f.get("response") else ""))
     for d in db.knowledge.find({"college_id": cid}):
         if any(w in d["title"].lower() for w in ("mess", "food", "timing", "attendance", "feedback")):
             ctx.append(f"[Mess Info: {d['title']}] {d['text']}")
-    return ctx, {"menu_today": m, "week": week, "att_total": len(att), "meal_counts": meal_counts, "avgs": avgs, "issues": issues, "fb_count": len(fb)}
+    return ctx, {"menu_today": m, "week": week, "att_total": len(att), "meal_counts": meal_counts, "avgs": avgs, "issues": issues, "fb_count": len(fb), "mess_summary": ms, "daily_fee": mess_dash.get("daily_fee", 110), "mess_month": mess_dash.get("month")}
 
 
 def _ctx_joinmate(tab="student_join"):
@@ -458,10 +476,13 @@ def _ctx_hostelbuddy(user, q):
     unread_n = db.notifications.count_documents({"user_id": uid, "read": False})
     notifs = list(db.notifications.find({"user_id": uid}).sort("created_at", -1).limit(5))
 
+    import mess_billing as MB
+    bill = MB.recalculate_student_month_bill(cid, user, MB.current_month(), persist=False)
+
     ctx = [
         f"Student Profile: Name={user.get('name')}, Roll={user.get('student_id')}, College={user.get('college_name')} ({user.get('college_code')}), "
         f"Branch={user.get('branch') or '-'}, Year={user.get('year') or '-'}, Hostel={user.get('hostel') or '-'}, Block={user.get('block') or '-'}, Room={user.get('room') or '-'}, Parent={user.get('parent_name') or '-'}",
-        f"Own monthly mess attendance: {att_pct}% (recent: {', '.join(r.get('date','') + ' ' + r.get('meal','') for r in att_recs) or 'none'})",
+        f"Own monthly mess attendance: {att_pct}% | Month {bill.get('month')}: Present Days={bill.get('present_days', 0)}, Daily Fee=₹{bill.get('daily_fee', 110)}, Total Bill=₹{bill.get('total_mess_fee', 0)}, Paid=₹{bill.get('amount_paid', 0)}, Pending Due=₹{bill.get('pending_amount', 0)}, Status={bill.get('status')} (recent: {', '.join(r.get('date','') + ' ' + r.get('meal','') for r in att_recs) or 'none'})",
         f"Unread notifications: {unread_n}",
     ]
     if m:
@@ -482,68 +503,182 @@ def _ctx_hostelbuddy(user, q):
         ctx.append(f"Notification ({'unread' if not n.get('read') else 'read'}): {n.get('title')} - {n.get('message')}")
     for d in db.knowledge.find({"college_id": cid}):
         ctx.append(f"[{d['title']}] {d['text']}")
-    return ctx, {"menu_today": m, "leaves": leaves, "complaints": complaints, "att_pct": att_pct, "anns": anns, "unread_n": unread_n}
+    return ctx, {"menu_today": m, "leaves": leaves, "complaints": complaints, "att_pct": att_pct, "bill": bill, "anns": anns, "unread_n": unread_n}
 
 
 _ROLE_FOCUS = {
-    "campusadmin": "college stats, join code, student & staff registrations, hostels, and complaint reports",
+    "campusadmin": "college stats, join code, student & staff registrations, hostels, mess revenue summary, and complaint reports",
     "wardenmate": "pending leave requests, parent approvals, extensions, overdue students, complaints, and SOS alerts",
     "securegate": "approved outpasses, exit/return gate logs, overdue students, and gate security rules",
-    "messmate": "today's and weekly mess menus, meal attendance counts, and student food feedback",
+    "messmate": "today's and weekly mess menus, meal attendance counts, mess bills/payments, and student food feedback",
     "joinmate": "Student Join activation, College Code, Roll Number, password rules, and registration help",
-    "hostelbuddy": "your hostel & room details, leave/outpass status, complaints, mess menu, and announcements",
+    "hostelbuddy": "your hostel & room details, leave/outpass status, mess bill & dues, complaints, mess menu, and announcements",
 }
 
+_ROLE_FOCUS_TE = {
+    "campusadmin": "కాలేజ్ వివరాలు, జాయిన్ కోడ్, విద్యార్థులు & సిబ్బంది నమోదులు, హాస్టళ్లు, మెస్ బిల్లు సారాంశం మరియు ఫిర్యాదులు",
+    "wardenmate": "పెండింగ్ సెలవు అభ్యర్థనలు, తల్లిదండ్రుల అనుమతులు, ఓవర్‌డ్యూ విద్యార్థులు, ఎక్స్‌టెన్షన్లు, ఫిర్యాదులు మరియు SOS అలర్టులు",
+    "securegate": "ఆమోదించబడిన అవుట్‌పాస్‌లు, గేట్ ఎగ్జిట్/రిటర్న్ లాగ్‌లు, బయట ఉన్న విద్యార్థులు మరియు గేట్ నియమాలు",
+    "messmate": "ఈరోజు & వారపు మెస్ మెనూ, మెస్ హాజరు సంఖ్య, మెస్ బిల్లులు/పేమెంట్లు మరియు ఫుడ్ ఫీడ్‌బ్యాక్",
+    "joinmate": "స్టూడెంట్ జాయిన్, కాలేజ్ కోడ్, రోల్ నంబర్, పాస్‌వర్డ్ నియమాలు మరియు రిజిస్ట్రేషన్ సహాయం",
+    "hostelbuddy": "మీ హాస్టల్ & రూమ్ వివరాలు, సెలవు/అవుట్‌పాస్ స్థితి, మెస్ బిల్లు, ఫిర్యాదులు, మెస్ మెనూ మరియు ప్రకటనలు",
+}
+
+_TANGLISH_HINTS = {
+    "enti", "emiti", "em", "ela", "unnav", "unnaru", "unnaaru", "entha", "mandi", "mandhi",
+    "eroju", "ivala", "repu", "cheppu", "cheppandi", "chudu", "chudali", "naku", "naa", "nenu",
+    "chesthunnav", "chestunnav", "chesthunnaru", "bhojanam", "selavu", "ekkada", "kavali",
+    "ledu", "undi", "ayindi", "cheyali", "pampali", "velthunna", "evvaru", "evaru",
+    "bagunnava", "dhanyavadalu", "namaskaram", "avunu", "sare",
+}
+
+_TELUGU_INTENT_MAP = [
+    (("మెనూ", "భోజనం", "వంట", "ఆహారం", "తినడానికి", "bhojanam"), "menu food"),
+    (("అల్పాహారం", "టిఫిన్", "బ్రేక్", "tiffin"), "breakfast"),
+    (("మధ్యాహ్న", "లంచ్"), "lunch"),
+    (("స్నాక్స్", "టీ"), "snacks"),
+    (("రాత్రి", "డిన్నర్"), "dinner"),
+    (("వారం", "వారపు", "వీక్లీ"), "weekly timetable"),
+    (("హాజరు", "వచ్చారు", "ఎంతమంది", "ఎంత మంది", "సభ్యులు", "entha mandi", "entha mandhi"), "attendance count members"),
+    (("బిల్లు", "బిల్", "ఫీజు", "డబ్బులు", "బాకీ", "పెండింగ్", "పేమెంట్"), "mess bill fee pending payment"),
+    (("సెలవు", "లీవ్", "అవుట్‌పాస్", "అవుట్ పాస్", "పాస్", "selavu"), "leave outpass pass"),
+    (("అనుమతి", "ఆమోదం"), "approval pending"),
+    (("గేట్", "బయట", "లోపల", "వాచ్‌మ్యాన్", "వాచ్ మాన్", "ఓవర్‌డ్యూ"), "gate outside overdue"),
+    (("రూమ్", "గది", "బ్లాక్", "ప్రొఫైల్", "వివరాలు", "ekkada"), "room block hostel profile"),
+    (("హాస్టల్", "హాస్టళ్లు"), "hostel"),
+    (("ఫిర్యాదు", "కంప్లైంట్", "సమస్య"), "complaint"),
+    (("ప్రకటన", "నోటీసు", "నోటీస్", "సమాచారం"), "announcement notice"),
+    (("నోటిఫికేషన్",), "notification"),
+    (("కాలేజ్ కోడ్", "కోడ్"), "college code"),
+    (("కాలేజ్", "కళాశాల"), "college"),
+    (("రోల్ నంబర్", "రోల్"), "roll number"),
+    (("పాస్‌వర్డ్", "పాస్వర్డ్"), "password"),
+    (("రిజిస్టర్", "నమోదు", "జాయిన్"), "join register activate"),
+    (("సిబ్బంది", "వార్డెన్", "మెస్ ఇన్‌చార్జ్"), "staff warden"),
+    (("విద్యార్థులు", "స్టూడెంట్లు", "మంది"), "students"),
+    (("ఫీడ్‌బ్యాక్", "రేటింగ్", "రివ్యూ"), "feedback rating"),
+    (("అత్యవసర", "ఎస్‌ఓఎస్"), "sos emergency"),
+    (("నియమాలు", "రూల్స్", "సమయాలు", "టైమింగ్స్"), "rules timings"),
+    (("ఈరోజు", "నేడు", "eroju", "ivala"), "today"),
+]
+
+
+def _detect_lang(q: str) -> str:
+    if re.search(r"[\u0C00-\u0C7F]", q or ""):
+        return "te"
+    words = set(re.findall(r"[a-z]+", (q or "").lower()))
+    if words & _TANGLISH_HINTS:
+        return "tanglish"
+    return "en"
+
+
+def _expand_telugu_intents(q: str) -> str:
+    ql = (q or "").lower()
+    extra = []
+    for kws, tags in _TELUGU_INTENT_MAP:
+        if any(k in ql for k in kws):
+            extra.append(tags)
+    return (ql + " " + " ".join(extra)).strip()
+
+
+def _L(lang: str, en: str, te: str, tanglish: str | None = None) -> str:
+    if lang == "te":
+        return te
+    if lang == "tanglish":
+        return tanglish or en
+    return en
+
+
 _DOMAIN_WORDS = (
-    "menu", "breakfast", "lunch", "snacks", "dinner", "mess", "attendance", "present", "members",
+    "menu", "breakfast", "lunch", "snacks", "snack", "dinner", "mess", "attendance", "present", "members",
     "leave", "outpass", "pass", "extension", "complaint", "hostel", "room", "block", "college",
     "code", "roll", "password", "register", "join", "login", "student", "staff", "warden",
     "watchman", "gate", "log", "outside", "overdue", "sos", "alert", "announcement", "notice",
-    "feedback", "rating", "rule", "timing", "visiting", "wifi", "laundry", "emergency", "fee",
+    "feedback", "rating", "rule", "timing", "visiting", "wifi", "laundry", "emergency", "fee", "bill",
     "weekly", "timetable", "time table", "schedule", "food", "bhojanam", "tiffin", "selavu",
+    "మెనూ", "భోజనం", "టిఫిన్", "హాజరు", "బిల్లు", "ఫీజు", "లీవ్", "సెలవు", "అవుట్", "గేట్",
+    "రూమ్", "హాస్టల్", "ఫిర్యాదు", "కంప్లైంట్", "ప్రకటన", "కోడ్", "కాలేజ్", "రోల్", "పాస్",
 )
 
 
-def _match_chitchat(key, user, q):
-    """Handle greetings, casual check-ins, thanks, and farewells naturally for every assistant."""
-    ql = re.sub(r"[^\w\s\u0C00-\u0C7F]+", " ", q.lower()).strip()
+def _match_chitchat(key, user, q, lang="en"):
+    """Handle greetings, casual check-ins ('what are you doing'), thanks, and farewells naturally in EN/TE/Tanglish."""
+    ql_orig = (q or "").strip()
+    ql = re.sub(r"[^\w\s\u0C00-\u0C7F]+", " ", ql_orig.lower()).strip()
     if not ql:
-        return None
-    if any(w in ql for w in _DOMAIN_WORDS):
         return None
     words = ql.split()
     meta = ASSISTANTS[key]
-    who = ((user or {}).get("name") or "").strip().split(" ")[0] or "there"
+    who = ((user or {}).get("name") or "").strip().split(" ")[0]
+    who_en = f", {who}" if who else ""
+    who_te = f" {who} గారు" if who else ""
     focus = _ROLE_FOCUS[key]
+    focus_te = _ROLE_FOCUS_TE[key]
 
-    if re.search(r"\b(bye+|byee+|goodbye|good bye|see ya|see you|cya|tata|good night|gn)\b", ql):
-        return f"Goodbye{', ' + who if who != 'there' else ''}! Have a great day. Come back anytime if you need help with {focus}."
+    # Casual chitchat checks BEFORE domain-word exclusion for pure chitchat phrases
+    if re.search(r"\b(bye+|byee+|goodbye|good bye|see ya|see you|cya|tata|good night|gn)\b", ql) or any(w in ql_orig for w in ("బై", "వెళ్తున్నా", "మళ్ళీ కలుద్దాం")):
+        return _L(
+            lang,
+            f"Goodbye{who_en}! Have a great day. Come back anytime if you need help with {focus}.",
+            f"వెళ్ళొస్తాను{who_te}! మీకు ఎప్పుడైనా {focus_te} గురించి సహాయం కావాలంటే నన్ను అడగండి.",
+            f"Bye{who_en}! Meeku eppudaina {focus} gurinchi help kavalante adagandi.",
+        )
 
-    if re.search(r"\b(thanks|thank you|thank u|thx|tq|ty|dhanyavadalu)\b", ql):
-        return f"You're welcome{', ' + who if who != 'there' else ''}! Let me know if you need anything else regarding {focus}."
+    if re.search(r"\b(thanks|thank you|thank u|thx|tq|ty|dhanyavadalu)\b", ql) or any(w in ql_orig for w in ("ధన్యవాదాలు", "థాంక్స్")):
+        return _L(
+            lang,
+            f"You're welcome{who_en}! Let me know if you need anything else regarding {focus}.",
+            f"మీకు ధన్యవాదాలు{who_te}! {focus_te} గురించి ఇంకేమైనా తెలుసుకోవాలా?",
+            f"You're welcome{who_en}! {focus} gurinchi inkemaina kavala?",
+        )
 
-    if re.search(r"\b(how are you|how r u|how are u|hru|how do you do|ela unnav|bagunnava|how is it going|whats up|what s up|wassup|sup)\b", ql) or re.search(r"\b(what|wht|wt)\s+(are|r)\s+(you|u)\s+doing\b", ql) or re.search(r"\b(em chesthunnav|em chestunnav|emchesthunnav)\b", ql):
-        return f"I'm doing great{', ' + who if who != 'there' else ''}, thank you for asking! I'm {meta['name']}, ready to help you with {focus}. What would you like to check?"
+    if (
+        re.search(r"\b(how are you|how r u|how are u|hru|how do you do|how is it going|whats up|what s up|wassup|sup)\b", ql)
+        or re.search(r"\b(what|wht|wt)\s+(are|r)?\s*(you|u)\s+(doing|doin|upto|up to)\b", ql)
+        or ql in ("wyd", "what doing", "wht doing", "doing what")
+        or re.search(r"\b(ela unnav|ela unnaru|bagunnava|bagunnara|em chesthunnav|em chestunnav|emchesthunnav|em chesthunnaru)\b", ql)
+        or any(w in ql_orig for w in ("ఏం చేస్తున్నావ్", "ఏం చేస్తున్నారు", "ఏమి చేస్తున్నారు", "ఎలా ఉన్నావ్", "ఎలా ఉన్నారు", "బాగున్నావా", "బాగున్నారా"))
+    ):
+        return _L(
+            lang,
+            f"I'm doing great{who_en}, thanks for asking! I'm {meta['name']}, ready to help you with {focus}. What would you like to check?",
+            f"నేను చాలా బాగున్నాను{who_te}! నేను {meta['name']} — ప్రస్తుతం మీ {focus_te} వివరాలు సహాయం చేయడానికి సిద్ధంగా ఉన్నాను. మీకు ఏ సమాచారం కావాలి?",
+            f"Nenu chala bagunnanu{who_en}! Nenu {meta['name']}, mee {focus} gurinchi help cheyadaniki ready ga unnanu. Em check cheyali?",
+        )
 
-    if re.search(r"\b(who are you|who r u|what is your name|whats your name|what can you do|what do you do|introduce yourself)\b", ql) or ql in ("help", "help me"):
-        return meta["welcome"].format(name=who)
+    if re.search(r"\b(who are you|who r u|what is your name|whats your name|what can you do|what do you do|introduce yourself)\b", ql) or any(w in ql_orig for w in ("మీరు ఎవరు", "నువ్వు ఎవరు", "నీ పేరు ఏంటి", "మీ పేరు ఏమిటి")) or ql in ("help", "help me", "సహాయం"):
+        if lang == "te":
+            return f"నేను {meta['name']}{who_te}! నేను మీ {focus_te} విషయాల్లో సహాయం చేస్తాను. దయచేసి మీ ప్రశ్న అడగండి."
+        return meta["welcome"].format(name=who or "there")
 
-    if re.fullmatch(r"(hi+|hii+|hello+|helo+|hey+|hai+|namaste|namaskaram|good\s*(morning|afternoon|evening)|yo+|hola)(\s+(there|ai|bot|mate|buddy|friend|sir|madam))?", ql):
-        return meta["welcome"].format(name=who)
+    if any(w in ql for w in _DOMAIN_WORDS):
+        return None
 
-    if re.fullmatch(r"(ok|okay|kk|k|fine|good|nice|cool|great|super|awesome|alright|sare|avunu)", ql):
-        return f"Got it{', ' + who if who != 'there' else ''}! Feel free to ask a question or tap any of the suggested options below."
+    if re.fullmatch(r"(hi+|hii+|hello+|helo+|hey+|hai+|namaste|namaskaram|good\s*(morning|afternoon|evening)|yo+|hola)(\s+(there|ai|bot|mate|buddy|friend|sir|madam))?", ql) or any(w in ql_orig for w in ("హాయ్", "హలో", "నమస్కారం", "నమస్తే")):
+        if lang == "te":
+            return f"నమస్కారం{who_te}! నేను {meta['name']}. {focus_te} గురించి ఏదైనా అడగండి."
+        return meta["welcome"].format(name=who or "there")
+
+    if re.fullmatch(r"(ok|okay|kk|k|fine|good|nice|cool|great|super|awesome|alright|sare|avunu)", ql) or ql_orig in ("సరే", "అవును", "ఓకే"):
+        return _L(
+            lang,
+            f"Got it{who_en}! Feel free to ask a question or tap any of the suggested options below.",
+            f"సరే{who_te}! కింది ప్రశ్నలలో ఒకదాన్ని ఎంచుకోండి లేదా మీ ప్రశ్న టైప్ చేయండి.",
+            f"Sare{who_en}! Kindha unna suggestions tap cheyandi leda mee question type cheyandi.",
+        )
 
     if len(words) <= 4 and any(w in words for w in ("hi", "hii", "hiii", "hello", "hey", "hai", "namaste")):
-        return meta["welcome"].format(name=who)
+        if lang == "te":
+            return f"నమస్కారం{who_te}! నేను {meta['name']}. {focus_te} గురించి ఏదైనా అడగండి."
+        return meta["welcome"].format(name=who or "there")
 
     return None
 
 
-def _menu_reply(m, week, ql):
+def _menu_reply(m, week, ql, lang="en"):
     if any(w in ql for w in ("week", "weekly", "time table", "timetable", "schedule")):
         if not week:
-            return "Weekly mess menu is not configured yet.", ["Mess Menu"]
+            return _L(lang, "Weekly mess menu is not configured yet.", "వారపు మెస్ మెనూ ఇంకా సెట్ చేయబడలేదు.", "Weekly mess menu inka set cheyaledu."), ["Mess Menu"]
         order = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
         by_day = {(d.get("day") or d.get("_id")): d for d in week}
         lines = []
@@ -551,156 +686,342 @@ def _menu_reply(m, week, ql):
             d = by_day.get(day)
             if d:
                 lines.append(f"{day}: B={d.get('breakfast')} | L={d.get('lunch')} | S={d.get('snacks')} | D={d.get('dinner')}")
-        return "Weekly Mess Menu:\n" + "\n".join(lines), ["Mess Menu"]
+        hdr = _L(lang, "Weekly Mess Menu:\n", "వారపు మెస్ మెనూ:\n", "Weekly Mess Menu:\n")
+        return hdr + "\n".join(lines), ["Mess Menu"]
     if m:
         meals = [x for x in ("breakfast", "lunch", "snacks", "dinner") if x in ql or (x == "snacks" and "snack" in ql)]
         lines = [f"{x.title()}: {m.get(x)}" for x in (meals or ["breakfast", "lunch", "snacks", "dinner"])]
-        return f"Today's ({m.get('day') or m['_id']}) menu: " + " | ".join(lines), ["Mess Menu"]
-    return "Today's menu is not set yet.", []
+        day_name = m.get("day") or m["_id"]
+        hdr = _L(lang, f"Today's ({day_name}) menu: ", f"ఈరోజు ({day_name}) మెస్ మెనూ: ", f"Eroju ({day_name}) mess menu: ")
+        return hdr + " | ".join(lines), ["Mess Menu"]
+    return _L(lang, "Today's menu is not set yet.", "ఈరోజు మెనూ ఇంకా సెట్ చేయబడలేదు.", "Eroju menu inka set cheyaledu."), []
 
 
-def _fallback_role(key, user, q, data):
-    ql = q.lower()
+def _fallback_role(key, user, q, data, lang="en"):
+    ql = _expand_telugu_intents(q)
     cid = (user or {}).get("college_id")
-    docs = retrieve(q, college_id=cid) if cid else []
+    docs = retrieve(ql, college_id=cid) if cid else []
 
     if key == "joinmate":
         if any(w in ql for w in ("password", "pass", "pwd")):
-            return "Password must be at least 8 characters long with no spaces.", ["Registration Rules"]
+            return _L(
+                lang,
+                "Password must be at least 8 characters with uppercase, lowercase, a number, a special character (!@#$), and no spaces.",
+                "పాస్‌వర్డ్ కనీసం 8 అక్షరాలు ఉండాలి (పెద్ద అక్షరం, చిన్న అక్షరం, అంకె, ప్రత్యేక చిహ్నం !@#$ తప్పనిసరి; ఖాళీలు ఉండకూడదు).",
+                "Password minimum 8 chars undali (uppercase, lowercase, number, special char !@#$, spaces undakudadhu).",
+            ), ["Registration Rules"]
         if any(w in ql for w in ("roll", "not found", "student id")):
-            return "Roll numbers must be 4-16 uppercase letters/digits (e.g. 23281A1222). If it says 'not found', ask your College Admin to add your student record first before using 'Student join'.", ["Student Join Guide"]
+            return _L(
+                lang,
+                "Roll numbers must be 4-16 uppercase letters/digits (e.g. 23281A1222). If it says 'not found', ask your College Admin to add your student record first before using 'Student join'.",
+                "రోల్ నంబర్ 4-16 అక్షరాలు/అంకెలు ఉండాలి (ఉదా: 23281A1222). 'Roll number not found' అని వస్తే ముందుగా మీ కాలేజ్ అడ్మిన్‌ను మీ రికార్డు యాడ్ చేయమని చెప్పండి.",
+                "Roll number 4-16 chars undali. 'Not found' ani vasthe mee College Admin ni mundu add cheyamani cheppandi.",
+            ), ["Student Join Guide"]
         if any(w in ql for w in ("code", "college code")):
-            return "Your College Code is a 4-12 character uppercase code provided by your College Admin. Enter it in 'Student join' (first time) or 'Student login' (after activation).", ["College Code Guide"]
-        if any(w in ql for w in ("register college", "new college", "admin")):
-            return "To register a new college, click 'Register college' on the top-right card, enter College Name, Admin Name, Email, and Password (min 8 chars). A unique College Code will be generated automatically.", ["College Registration"]
-        if any(w in ql for w in ("activate", "join", "how", "ela", "login", "already active")):
-            return "First-time students: open 'Student join', enter your College Code, Roll Number, optional Email, and a new Password (8+ chars), then click Continue. Once activated, use 'Student login'.", ["Student Join Guide"]
-        return "I'm JoinMate AI! Ask me about Student Join activation, College Code, Roll Number format, Password rules, Register College, or troubleshooting login errors.", ["Onboarding Guide"]
+            return _L(
+                lang,
+                "Your College Code is a 4-12 character uppercase code provided by your College Admin. Enter it in 'Student join' (first time) or 'Student login' (after activation).",
+                "కాలేజ్ కోడ్ అనేది మీ కాలేజ్ అడ్మిన్ ఇచ్చే 4-12 అక్షరాల కోడ్. మొదటిసారి 'Student join' లో, ఆ తర్వాత 'Student login' లో ఉపయోగించండి.",
+                "College Code mee College Admin icche 4-12 character code. First time 'Student join' lo, tarvata 'Student login' lo use cheyandi.",
+            ), ["College Code Guide"]
+        if any(w in ql for w in ("register college", "new college", "register")):
+            return _L(
+                lang,
+                "To register a new college, click 'Register college' on the top-right card, enter College Name, Admin Name, @gmail.com Email, and a strong Password. A unique College Code is generated automatically.",
+                "కొత్త కాలేజ్ రిజిస్టర్ చేయడానికి కుడివైపు 'Register college' క్లిక్ చేసి కాలేజ్ పేరు, అడ్మిన్ పేరు, @gmail.com మెయిల్ మరియు బలమైన పాస్‌వర్డ్ నమోదు చేయండి. కాలేజ్ కోడ్ ఆటోమేటిక్‌గా వస్తుంది.",
+                "New college register cheyataniki 'Register college' click chesi details enter cheyandi. Unique College Code automatic ga vastundi.",
+            ), ["College Registration"]
+        if any(w in ql for w in ("activate", "join", "how", "login", "already active")):
+            return _L(
+                lang,
+                "First-time students: open 'Student join', enter your College Code, Roll Number, optional @gmail.com Email, and Password, then click Continue. Once activated, use 'Student login'.",
+                "కొత్త విద్యార్థులు 'Student join' ట్యాబ్ ఓపెన్ చేసి కాలేజ్ కోడ్, రోల్ నంబర్, జిమెయిల్ మరియు కొత్త పాస్‌వర్డ్ ఇచ్చి Continue నొక్కండి. యాక్టివేట్ అయిన తర్వాత 'Student login' వాడండి.",
+                "First-time students 'Student join' open chesi College Code, Roll Number, Password icchi Continue click cheyandi. Activate ayyaka 'Student login' vadandi.",
+            ), ["Student Join Guide"]
+        return _L(
+            lang,
+            "I'm JoinMate AI! Ask me about Student Join activation, College Code, Roll Number format, Password rules, Register College, or troubleshooting login errors.",
+            "నేను JoinMate AI! స్టూడెంట్ జాయిన్, కాలేజ్ కోడ్, రోల్ నంబర్, పాస్‌వర్డ్ నియమాలు లేదా లాగిన్ సమస్యల గురించి అడగండి.",
+            "Nenu JoinMate AI! Student Join, College Code, Roll Number, Password rules gurinchi adagandi.",
+        ), ["Onboarding Guide"]
 
     if key == "campusadmin":
         col, st, act_s, pen_s = data["col"], data["students"], data["active_stu"], data["pending_stu"]
+        ms = data.get("mess_summary") or {}
+        if any(w in ql for w in ("mess fee", "mess bill", "revenue", "pending dues", "collected")):
+            return _L(
+                lang,
+                f"College Mess Fee Summary ({data.get('mess_month')}): Revenue ₹{ms.get('total_revenue', 0)}, Collected ₹{ms.get('total_collected', 0)}, Pending Dues ₹{ms.get('total_pending_dues', 0)}, Pending Verifications: {ms.get('pending_verifications', 0)}.",
+                f"కాలేజ్ మెస్ ఫీజు సారాంశం ({data.get('mess_month')}): మొత్తం బిల్లు ₹{ms.get('total_revenue', 0)}, వసూలు ₹{ms.get('total_collected', 0)}, పెండింగ్ బకాయి ₹{ms.get('total_pending_dues', 0)}, వెరిఫికేషన్ పెండింగ్: {ms.get('pending_verifications', 0)}.",
+            ), ["Mess Fee Management"]
         if any(w in ql for w in ("code", "college", "stat", "overview", "summary", "report")):
-            return f"{col.get('name', 'Your college')} (Code: {col.get('code', '-')}) has {len(st)} students ({act_s} active, {pen_s} pending join), {len(data['staff'])} staff, {len(data['hostels'])} hostels, {len(data['comp_open'])} open complaints, and {len(data['leaves'])} leave requests.", ["College Stats"]
+            return _L(
+                lang,
+                f"{col.get('name', 'Your college')} (Code: {col.get('code', '-')}) has {len(st)} students ({act_s} active, {pen_s} pending join), {len(data['staff'])} staff, {len(data['hostels'])} hostels, {len(data['comp_open'])} open complaints, and {len(data['leaves'])} leave requests.",
+                f"{col.get('name', 'మీ కాలేజ్')} (కోడ్: {col.get('code', '-')}) లో మొత్తం {len(st)} మంది విద్యార్థులు ({act_s} యాక్టివ్, {pen_s} జాయిన్ పెండింగ్), {len(data['staff'])} సిబ్బంది, {len(data['hostels'])} హాస్టళ్లు, {len(data['comp_open'])} ఓపెన్ ఫిర్యాదులు మరియు {len(data['leaves'])} సెలవు అభ్యర్థనలు ఉన్నాయి.",
+            ), ["College Stats"]
         if any(w in ql for w in ("pending", "join", "activated", "student", "how many")):
-            return f"Out of {len(st)} students, {act_s} have activated their accounts and {pen_s} have not completed Student Join yet.", ["Users Collection"]
+            return _L(
+                lang,
+                f"Out of {len(st)} students, {act_s} have activated their accounts and {pen_s} have not completed Student Join yet.",
+                f"మొత్తం {len(st)} మంది విద్యార్థుల్లో {act_s} మంది ఖాతా యాక్టివేట్ చేసుకున్నారు, {pen_s} మంది ఇంకా Student Join పూర్తి చేయలేదు.",
+            ), ["Users Collection"]
         if "hostel" in ql:
             if not data["hostels"]:
-                return "No hostels have been added yet. Use the Hostels section to create one.", ["Hostels Collection"]
-            return "Hostels: " + "; ".join(f"{h.get('name')} ({h.get('type')}, capacity {h.get('capacity') or 0}, warden {h.get('warden_name') or '-'})" for h in data["hostels"]), ["Hostels Collection"]
+                return _L(lang, "No hostels have been added yet. Use the Hostels section to create one.", "ఇంకా హాస్టళ్లు యాడ్ చేయలేదు. Hostels విభాగంలో యాడ్ చేయండి."), ["Hostels Collection"]
+            h_txt = "; ".join(f"{h.get('name')} ({h.get('type')}, capacity {h.get('capacity') or 0}, warden {h.get('warden_name') or '-'})" for h in data["hostels"])
+            return _L(lang, "Hostels: " + h_txt, "హాస్టళ్లు: " + h_txt), ["Hostels Collection"]
         if "complaint" in ql:
-            return f"There are {len(data['comp_open'])} open complaint(s)." + (" Latest: " + "; ".join(f"{c['_id']} ({c.get('category')}, {c.get('status')})" for c in data["comp_open"][:4]) if data["comp_open"] else ""), ["Complaints Collection"]
+            return _L(
+                lang,
+                f"There are {len(data['comp_open'])} open complaint(s)." + (" Latest: " + "; ".join(f"{c['_id']} ({c.get('category')}, {c.get('status')})" for c in data["comp_open"][:4]) if data["comp_open"] else ""),
+                f"ప్రస్తుతం {len(data['comp_open'])} ఓపెన్ ఫిర్యాదు(లు) ఉన్నాయి." + (" ఇటీవలి: " + "; ".join(f"{c['_id']} ({c.get('category')}, {c.get('status')})" for c in data["comp_open"][:4]) if data["comp_open"] else ""),
+            ), ["Complaints Collection"]
         if "staff" in ql or "warden" in ql:
-            return f"Total staff: {len(data['staff'])} — " + (", ".join(f"{w.get('name')} ({w.get('staff_type', 'Warden')})" for w in data["staff"][:8]) or "none added yet."), ["Staff Records"]
+            s_txt = ", ".join(f"{w.get('name')} ({w.get('staff_type', 'Warden')})" for w in data["staff"][:8]) or ("ఇంకా సిబ్బంది లేరు" if lang == "te" else "none added yet.")
+            return _L(lang, f"Total staff: {len(data['staff'])} — {s_txt}", f"మొత్తం సిబ్బంది: {len(data['staff'])} — {s_txt}"), ["Staff Records"]
 
     if key == "wardenmate":
         if any(w in ql for w in ("overdue", "sos", "alert", "emergency", "outside")):
-            return f"Overdue students: {len(data['overdue'])}, currently outside: {len(data['outside'])}, open SOS alerts: {len(data['sos_open'])}." + (f" Overdue: {', '.join(l.get('student_name') for l in data['overdue'][:4])}." if data["overdue"] else ""), ["Leaves & SOS"]
+            return _L(
+                lang,
+                f"Overdue students: {len(data['overdue'])}, currently outside: {len(data['outside'])}, open SOS alerts: {len(data['sos_open'])}." + (f" Overdue: {', '.join(l.get('student_name') for l in data['overdue'][:4])}." if data["overdue"] else ""),
+                f"ఓవర్‌డ్యూ విద్యార్థులు: {len(data['overdue'])}, ప్రస్తుతం బయట ఉన్నవారు: {len(data['outside'])}, ఓపెన్ SOS అలర్టులు: {len(data['sos_open'])}." + (f" ఓవర్‌డ్యూ: {', '.join(l.get('student_name') for l in data['overdue'][:4])}." if data["overdue"] else ""),
+            ), ["Leaves & SOS"]
         if "extension" in ql:
-            return f"Pending extension requests: {len(data['exts'])}." + (" " + "; ".join(f"{e.get('student_name')} -> {e.get('requested_time')}" for e in data["exts"][:4]) if data["exts"] else ""), ["Extensions"]
+            return _L(
+                lang,
+                f"Pending extension requests: {len(data['exts'])}." + (" " + "; ".join(f"{e.get('student_name')} -> {e.get('requested_time')}" for e in data["exts"][:4]) if data["exts"] else ""),
+                f"పెండింగ్ ఎక్స్‌టెన్షన్ అభ్యర్థనలు: {len(data['exts'])}." + (" " + "; ".join(f"{e.get('student_name')} -> {e.get('requested_time')}" for e in data["exts"][:4]) if data["exts"] else ""),
+            ), ["Extensions"]
         if any(w in ql for w in ("leave", "approval", "pending", "parent")):
-            return f"Leaves pending warden approval: {len(data['pend_w'])}; awaiting parent approval: {len(data['pend_p'])}." + (" Pending warden: " + "; ".join(f"{l.get('student_name')} to {l.get('destination')}" for l in data["pend_w"][:4]) if data["pend_w"] else ""), ["Leave Requests"]
+            return _L(
+                lang,
+                f"Leaves pending warden approval: {len(data['pend_w'])}; awaiting parent approval: {len(data['pend_p'])}." + (" Pending warden: " + "; ".join(f"{l.get('student_name')} to {l.get('destination')}" for l in data["pend_w"][:4]) if data["pend_w"] else ""),
+                f"వార్డెన్ ఆమోదం కోసం పెండింగ్ సెలవులు: {len(data['pend_w'])}; తల్లిదండ్రుల అనుమతి కోసం: {len(data['pend_p'])}." + (" పెండింగ్: " + "; ".join(f"{l.get('student_name')} -> {l.get('destination')}" for l in data["pend_w"][:4]) if data["pend_w"] else ""),
+            ), ["Leave Requests"]
         if "complaint" in ql:
-            return f"Open complaints: {len(data['comp_open'])}." + (" Latest: " + "; ".join(f"{c['_id']} {c.get('category')} ({c.get('status')})" for c in data["comp_open"][:4]) if data["comp_open"] else ""), ["Complaints"]
+            return _L(
+                lang,
+                f"Open complaints: {len(data['comp_open'])}." + (" Latest: " + "; ".join(f"{c['_id']} {c.get('category')} ({c.get('status')})" for c in data["comp_open"][:4]) if data["comp_open"] else ""),
+                f"ఓపెన్ ఫిర్యాదులు: {len(data['comp_open'])}." + (" ఇటీవలి: " + "; ".join(f"{c['_id']} {c.get('category')} ({c.get('status')})" for c in data["comp_open"][:4]) if data["comp_open"] else ""),
+            ), ["Complaints"]
 
     if key == "securegate":
-        if any(w in ql for w in ("mess", "menu", "feedback", "complaint", "password")):
-            return "As SecureGate AI, I only handle gate passes, student exit/return status, gate logs, and security rules.", []
         if any(w in ql for w in ("ready", "approved", "exit", "pass")):
-            return f"Approved passes ready for exit: {len(data['ready'])}." + (" " + "; ".join(f"{l.get('student_name')}{(' (' + l['roll'] + ')') if l.get('roll') else ''} pass {l.get('pass_code')}" for l in data["ready"][:5]) if data["ready"] else ""), ["Gate Search"]
+            return _L(
+                lang,
+                f"Approved passes ready for exit: {len(data['ready'])}." + (" " + "; ".join(f"{l.get('student_name')}{(' (' + l['roll'] + ')') if l.get('roll') else ''} pass {l.get('pass_code')}" for l in data["ready"][:5]) if data["ready"] else ""),
+                f"ఎగ్జిట్ కోసం సిద్ధంగా ఉన్న ఆమోదిత పాస్‌లు: {len(data['ready'])}." + (" " + "; ".join(f"{l.get('student_name')}{(' (' + l['roll'] + ')') if l.get('roll') else ''} పాస్ {l.get('pass_code')}" for l in data["ready"][:5]) if data["ready"] else ""),
+            ), ["Gate Search"]
         if any(w in ql for w in ("outside", "overdue", "out", "return", "how many")):
-            return f"Currently outside: {len(data['outside'])}, Overdue: {len(data['overdue'])}." + (" Overdue: " + ", ".join(f"{l.get('student_name')}{(' (' + l['roll'] + ')') if l.get('roll') else ''}" for l in data["overdue"][:5]) if data["overdue"] else ""), ["Outside / Overdue"]
+            return _L(
+                lang,
+                f"Currently outside: {len(data['outside'])}, Overdue: {len(data['overdue'])}." + (" Overdue: " + ", ".join(f"{l.get('student_name')}{(' (' + l['roll'] + ')') if l.get('roll') else ''}" for l in data["overdue"][:5]) if data["overdue"] else ""),
+                f"ప్రస్తుతం బయట ఉన్నవారు: {len(data['outside'])}, ఓవర్‌డ్యూ: {len(data['overdue'])}." + (" ఓవర్‌డ్యూ: " + ", ".join(f"{l.get('student_name')}{(' (' + l['roll'] + ')') if l.get('roll') else ''}" for l in data["overdue"][:5]) if data["overdue"] else ""),
+            ), ["Outside / Overdue"]
         if "log" in ql or "activity" in ql or "recent" in ql:
-            return ("Recent gate logs: " + "; ".join(f"{g.get('action')} {g.get('student_name', 'Student')} at {g.get('time')}" for g in data["logs"][:5])) if data["logs"] else "No gate logs recorded yet.", ["Gate Logs"]
+            if not data["logs"]:
+                return _L(lang, "No gate logs recorded yet.", "ఇంకా గేట్ లాగ్‌లు నమోదు కాలేదు."), ["Gate Logs"]
+            lg_txt = "; ".join(f"{g.get('action')} {g.get('student_name', 'Student')} at {g.get('time')}" for g in data["logs"][:5])
+            return _L(lang, "Recent gate logs: " + lg_txt, "ఇటీవలి గేట్ లాగ్‌లు: " + lg_txt), ["Gate Logs"]
 
     if key == "messmate":
-        if any(w in ql for w in ("leave", "outpass", "gate", "sos", "complaint", "password")):
-            return "As MessMate AI, I only handle mess menus, daily meal attendance, food feedback, and mess timings.", []
-        if any(w in ql for w in ("attendance", "count", "present", "members", "how many", "students", "headcount", "ate", "eating", "హాజరు")):
-            return f"Today's mess attendance entries: {data['att_total']} (Breakfast: {data['meal_counts']['breakfast']}, Lunch: {data['meal_counts']['lunch']}, Snacks: {data['meal_counts']['snacks']}, Dinner: {data['meal_counts']['dinner']}).", ["Mess Attendance"]
-        if any(w in ql for w in ("week", "weekly", "time table", "timetable", "schedule", "menu", "breakfast", "lunch", "snacks", "snack", "dinner", "eat", "food", "items", "bhojanam", "tiffin", "మెనూ", "భోజనం", "టిఫిన్")):
-            return _menu_reply(data.get("menu_today"), data.get("week", []), ql)
+        ms = data.get("mess_summary") or {}
+        if any(w in ql for w in ("bill", "fee", "revenue", "due", "pending payment", "collected", "verification", "rate")):
+            return _L(
+                lang,
+                f"Mess Billing ({data.get('mess_month')}): Daily Fee ₹{data.get('daily_fee', 110)} | Revenue ₹{ms.get('total_revenue', 0)} | Collected ₹{ms.get('total_collected', 0)} | Pending Dues ₹{ms.get('total_pending_dues', 0)} | Pending Verifications: {ms.get('pending_verifications', 0)}.",
+                f"మెస్ బిల్లింగ్ ({data.get('mess_month')}): రోజువారీ ఫీజు ₹{data.get('daily_fee', 110)} | మొత్తం రెవెన్యూ ₹{ms.get('total_revenue', 0)} | వసూలు ₹{ms.get('total_collected', 0)} | పెండింగ్ బకాయి ₹{ms.get('total_pending_dues', 0)} | వెరిఫికేషన్ పెండింగ్: {ms.get('pending_verifications', 0)}.",
+            ), ["Mess Fee Management"]
+        if any(w in ql for w in ("attendance", "count", "present", "members", "how many", "students", "headcount", "ate", "eating")):
+            return _L(
+                lang,
+                f"Today's mess attendance entries: {data['att_total']} (Breakfast: {data['meal_counts']['breakfast']}, Lunch: {data['meal_counts']['lunch']}, Snacks: {data['meal_counts']['snacks']}, Dinner: {data['meal_counts']['dinner']}).",
+                f"ఈరోజు మెస్ హాజరు సంఖ్య: {data['att_total']} (అల్పాహారం: {data['meal_counts']['breakfast']}, లంచ్: {data['meal_counts']['lunch']}, స్నాక్స్: {data['meal_counts']['snacks']}, డిన్నర్: {data['meal_counts']['dinner']}).",
+            ), ["Mess Attendance"]
+        if any(w in ql for w in ("week", "weekly", "time table", "timetable", "schedule", "menu", "breakfast", "lunch", "snacks", "snack", "dinner", "eat", "food", "items")):
+            return _menu_reply(data.get("menu_today"), data.get("week", []), ql, lang=lang)
         if any(w in ql for w in ("feedback", "rating", "issue", "review")):
-            return f"Total feedback: {data['fb_count']}. Meal averages: {data['avgs'] or 'None yet'}. Repeated issues: {data['issues'] or 'None'}.", ["Mess Feedback"]
+            return _L(
+                lang,
+                f"Total feedback: {data['fb_count']}. Meal averages: {data['avgs'] or 'None yet'}. Repeated issues: {data['issues'] or 'None'}.",
+                f"మొత్తం ఫీడ్‌బ్యాక్: {data['fb_count']}. భోజన రేటింగ్‌లు: {data['avgs'] or 'ఇంకా లేవు'}. సమస్యలు: {data['issues'] or 'లేవు'}.",
+            ), ["Mess Feedback"]
 
     if key == "hostelbuddy":
-        if any(w in ql for w in ("room", "block", "hostel detail", "my hostel", "my profile", "roll", "ekkada", "రూమ్", "హాస్టల్")):
-            return f"Your hostel profile: {user.get('name')} (Roll: {user.get('student_id')}), Hostel: {user.get('hostel') or 'Not set'}, Block: {user.get('block') or 'Not set'}, Room: {user.get('room') or 'Not set'}, College: {user.get('college_name')} ({user.get('college_code')}).", ["Your Profile"]
-        if any(w in ql for w in ("leave", "outpass", "pass", "selavu", "status", "లీవ్", "సెలవు")):
+        if any(w in ql for w in ("bill", "fee", "due", "paid", "payment", "pending amount")):
+            b = data.get("bill") or {}
+            return _L(
+                lang,
+                f"Your Mess Bill ({b.get('month')}): Present Days={b.get('present_days', 0)}, Daily Rate=₹{b.get('daily_fee', 110)}, Monthly Bill=₹{b.get('total_mess_fee', 0)}, Paid=₹{b.get('amount_paid', 0)}, Pending Due=₹{b.get('pending_amount', 0)} ({b.get('status')}).",
+                f"మీ మెస్ బిల్లు ({b.get('month')}): హాజరు రోజులు={b.get('present_days', 0)}, రోజువారీ చార్జీ=₹{b.get('daily_fee', 110)}, మొత్తం బిల్లు=₹{b.get('total_mess_fee', 0)}, చెల్లించినది=₹{b.get('amount_paid', 0)}, పెండింగ్ బకాయి=₹{b.get('pending_amount', 0)} ({b.get('status')}).",
+            ), ["Your Mess Bill"]
+        if any(w in ql for w in ("room", "block", "hostel detail", "my hostel", "my profile", "roll", "profile")):
+            return _L(
+                lang,
+                f"Your hostel profile: {user.get('name')} (Roll: {user.get('student_id')}), Hostel: {user.get('hostel') or 'Not set'}, Block: {user.get('block') or 'Not set'}, Room: {user.get('room') or 'Not set'}, College: {user.get('college_name')} ({user.get('college_code')}).",
+                f"మీ హాస్టల్ వివరాలు: {user.get('name')} (రోల్: {user.get('student_id')}), హాస్టల్: {user.get('hostel') or 'సెట్ కాలేదు'}, బ్లాక్: {user.get('block') or '-'}, రూమ్: {user.get('room') or '-'}, కాలేజ్: {user.get('college_name')} ({user.get('college_code')}).",
+            ), ["Your Profile"]
+        if any(w in ql for w in ("leave", "outpass", "pass", "status")):
             if not data["leaves"]:
-                return "You have no leave requests yet.", ["Your Leave Records"]
+                return _L(lang, "You have no leave requests yet.", "మీకు ఇంకా సెలవు అభ్యర్థనలు లేవు."), ["Your Leave Records"]
             l = data["leaves"][0]
-            return f"Your latest leave {l['_id']} to {l.get('destination')} is {str(l.get('status')).replace('_', ' ')} (Parent: {l.get('parent_status')}, Warden: {l.get('warden_status')})." + (f" Pass code: {l['pass_code']}." if l.get("pass_code") else ""), ["Your Leave Records"]
-        if "complaint" in ql or "కంప్లైంట్" in ql:
+            return _L(
+                lang,
+                f"Your latest leave {l['_id']} to {l.get('destination')} is {str(l.get('status')).replace('_', ' ')} (Parent: {l.get('parent_status')}, Warden: {l.get('warden_status')})." + (f" Pass code: {l['pass_code']}." if l.get("pass_code") else ""),
+                f"మీ తాజా సెలవు అభ్యర్థన {l['_id']} ({l.get('destination')}) స్థితి: {str(l.get('status')).replace('_', ' ')} (తల్లిదండ్రులు: {l.get('parent_status')}, వార్డెన్: {l.get('warden_status')})." + (f" పాస్ కోడ్: {l['pass_code']}." if l.get("pass_code") else ""),
+            ), ["Your Leave Records"]
+        if "complaint" in ql:
             if not data["complaints"]:
-                return "You have not raised any complaints yet.", ["Your Complaints"]
+                return _L(lang, "You have not raised any complaints yet.", "మీరు ఇంకా ఎలాంటి ఫిర్యాదు నమోదు చేయలేదు."), ["Your Complaints"]
             c = data["complaints"][0]
-            return f"Your latest complaint {c['_id']} ({c.get('category')}) is {c.get('status')} (assigned to {c.get('assigned_to')}).", ["Your Complaints"]
-        if "attendance" in ql or "హాజరు" in ql:
-            return f"Your mess attendance this month is {data['att_pct']}%.", ["Your Mess Attendance"]
-        if any(w in ql for w in ("announcement", "notice", "notification", "alert", "ప్రకటన")):
-            ans = "; ".join(a.get("title", "") for a in data["anns"][:3]) or "No announcements yet"
-            return f"You have {data['unread_n']} unread notification(s). Latest announcements: {ans}.", ["Announcements & Notifications"]
-        if any(w in ql for w in ("week", "weekly", "time table", "timetable", "menu", "breakfast", "lunch", "snacks", "snack", "dinner", "eat", "bhojanam", "tiffin", "మెనూ", "భోజనం", "టిఫిన్")):
-            return _menu_reply(data.get("menu_today"), data.get("week", []), ql)
+            return _L(
+                lang,
+                f"Your latest complaint {c['_id']} ({c.get('category')}) is {c.get('status')} (assigned to {c.get('assigned_to')}).",
+                f"మీ తాజా ఫిర్యాదు {c['_id']} ({c.get('category')}) స్థితి: {c.get('status')} ({c.get('assigned_to')} కు కేటాయించబడింది).",
+            ), ["Your Complaints"]
+        if "attendance" in ql:
+            b = data.get("bill") or {}
+            return _L(
+                lang,
+                f"Your mess attendance this month is {data['att_pct']}% ({b.get('present_days', 0)} present days, monthly bill ₹{b.get('total_mess_fee', 0)}).",
+                f"ఈ నెల మీ మెస్ హాజరు {data['att_pct']}% ({b.get('present_days', 0)} హాజరు రోజులు, నెలవారీ బిల్లు ₹{b.get('total_mess_fee', 0)}).",
+            ), ["Your Mess Attendance"]
+        if any(w in ql for w in ("announcement", "notice", "notification", "alert")):
+            ans = "; ".join(a.get("title", "") for a in data["anns"][:3]) or ("ప్రకటనలు లేవు" if lang == "te" else "No announcements yet")
+            return _L(
+                lang,
+                f"You have {data['unread_n']} unread notification(s). Latest announcements: {ans}.",
+                f"మీకు {data['unread_n']} చదవని నోటిఫికేషన్(లు) ఉన్నాయి. తాజా ప్రకటనలు: {ans}.",
+            ), ["Announcements & Notifications"]
+        if any(w in ql for w in ("week", "weekly", "time table", "timetable", "menu", "breakfast", "lunch", "snacks", "snack", "dinner", "eat", "food")):
+            return _menu_reply(data.get("menu_today"), data.get("week", []), ql, lang=lang)
 
     if docs:
         return docs[0]["text"], [docs[0]["title"]]
-    return f"I couldn't find an exact match in your authorized HostelNexa context. Try one of the suggested questions above for {ASSISTANTS[key]['name']}.", []
+    return _L(
+        lang,
+        f"I couldn't find an exact match in your authorized {ASSISTANTS[key]['name']} context. Try one of the suggested questions above, or ask specifically about {_ROLE_FOCUS[key]}.",
+        f"మీ అధికారిక {ASSISTANTS[key]['name']} పరిధిలో దీనికి సరిపోయే సమాచారం కనపడలేదు. దయచేసి {_ROLE_FOCUS_TE[key]} గురించి అడగండి.",
+        f"Mee authorized {ASSISTANTS[key]['name']} context lo exact match dorkaledu. Please {_ROLE_FOCUS[key]} gurinchi adagandi.",
+    ), []
 
 
-_MESS_KW = ("mess", "menu", "breakfast", "lunch", "snacks", "snack", "dinner", "tiffin", "bhojanam", "food", "meal", "meals", "feedback", "rating", "timetable", "time table")
-_LEAVE_KW = ("leave", "outpass", "extension", "overdue", "approve leave", "parent approval")
+_MESS_KW = ("mess", "menu", "breakfast", "lunch", "snacks", "snack", "dinner", "tiffin", "bhojanam", "food", "meal", "meals", "feedback", "rating", "timetable", "time table", "mess fee", "mess bill")
+_LEAVE_KW = ("leave", "outpass", "extension", "overdue", "approve leave", "parent approval", "selavu")
 _COMP_KW = ("complaint", "complaints", "plumbing", "electrical", "wifi", "wi-fi")
-_ADMIN_KW = ("register college", "college code", "add student", "delete student", "csv upload", "add staff", "remove staff", "hostel capacity", "create hostel", "add hostel")
+_ADMIN_KW = ("register college", "college code", "add student", "delete student", "csv upload", "add staff", "remove staff", "hostel capacity", "create hostel", "add hostel", "verify payment", "mess payment settings")
 
 
 def _has_kw(ql, kws):
     return any(re.search(r"\b" + re.escape(k) + r"\b", ql) for k in kws)
 
 
-def _check_scope_redirect(key, q):
-    """Enforce strict role boundaries and direct out-of-scope questions to the responsible role."""
-    ql = q.lower()
+def _check_scope_redirect(key, q, lang="en"):
+    """Enforce strict role boundaries and direct out-of-scope questions to the responsible module/role in EN/TE/Tanglish."""
+    ql = _expand_telugu_intents(q)
 
     if key == "wardenmate":
         if _has_kw(ql, _MESS_KW) and not _has_kw(ql, ("complaint", "rules", "hostel rules")):
-            return "That question is related to mess operations (menus, meal attendance, and food feedback). Please contact the Mess Incharge or check the Mess portal."
+            return _L(
+                lang,
+                "That question belongs to the Mess module (menus, meal attendance, mess fees, and food feedback). Please go to Mess or ask the Mess Incharge (MessMate AI).",
+                "ఈ ప్రశ్న మెస్ విభాగానికి సంబంధించినది (మెనూ, మెస్ హాజరు, మెస్ బిల్లు & ఫీడ్‌బ్యాక్). దయచేసి మెస్ ఇన్‌చార్జ్ (MessMate AI) ను అడగండి.",
+                "Ee question Mess module ki sambandinchindi. Please Mess Incharge (MessMate AI) ni adagandi.",
+            )
         if _has_kw(ql, _ADMIN_KW):
-            return "College setup, student/staff onboarding, CSV upload, and hostel capacity management are handled by the College Admin. Please contact your College Admin."
+            return _L(
+                lang,
+                "College setup, student/staff onboarding, CSV upload, and hostel capacity management belong to the College Admin. Please go to Admin Panel or ask the College Admin.",
+                "కాలేజ్ సెటప్, విద్యార్థులు/సిబ్బంది యాడ్ చేయడం మరియు హాస్టల్ నిర్వహణ కాలేజ్ అడ్మిన్ విభాగానికి సంబంధించినవి. దయచేసి College Admin ను అడగండి.",
+                "College setup, student/staff management College Admin module lo untundi. Please College Admin ni adagandi.",
+            )
         if _has_kw(ql, ("gate log", "mark exit", "mark return")):
-            return "Live gate exit/return marking and gate logs are handled by the Watchman at the security gate."
+            return _L(
+                lang,
+                "Live gate exit/return scanning and gate logs are handled by the Watchman at Gate Register.",
+                "గేట్ ఎగ్జిట్/రిటర్న్ స్కానింగ్ మరియు గేట్ లాగ్‌లు వాచ్‌మ్యాన్ (Gate Register) విభాగంలో ఉంటాయి. దయచేసి వాచ్‌మ్యాన్‌ను అడగండి.",
+            )
 
     elif key == "campusadmin":
-        if _has_kw(ql, _MESS_KW):
-            return "Daily mess menus, meal attendance, and food feedback are managed by the Mess Incharge. Please contact the Mess Incharge for mess details."
+        if _has_kw(ql, _MESS_KW) and not _has_kw(ql, ("mess fee", "mess bill", "revenue", "pending dues", "collected", "verification")):
+            return _L(
+                lang,
+                "Daily mess menus, meal attendance, and food feedback belong to the Mess Incharge. Please check Mess & Feedback or ask the Mess Incharge (MessMate AI).",
+                "రోజువారీ మెస్ మెనూ, భోజన హాజరు మరియు ఫుడ్ ఫీడ్‌బ్యాక్ మెస్ ఇన్‌చార్జ్ విభాగంలో ఉంటాయి. దయచేసి Mess Incharge ను అడగండి.",
+                "Daily mess menu, attendance, feedback Mess Incharge chustharu. Please Mess Incharge (MessMate AI) ni adagandi.",
+            )
         if _has_kw(ql, ("gate log", "mark exit", "mark return", "ready to exit", "approved passes")):
-            return "Live gate pass verification and student exit/return logs are handled by the Watchman."
+            return _L(
+                lang,
+                "Live gate pass verification and student exit/return logs are handled by the Watchman (SecureGate AI).",
+                "గేట్ పాస్ వెరిఫికేషన్ మరియు విద్యార్థుల ఎగ్జిట్/రిటర్న్ లాగ్‌లు వాచ్‌మ్యాన్ (SecureGate AI) చూస్తారు.",
+            )
 
     elif key == "securegate":
         if _has_kw(ql, _MESS_KW):
-            return "That question is related to mess operations. Please contact the Mess Incharge for mess menus, attendance, or feedback."
+            return _L(
+                lang,
+                "That question belongs to the Mess module. Please go to Mess or ask the Mess Incharge (MessMate AI).",
+                "ఈ ప్రశ్న మెస్ విభాగానికి సంబంధించినది. దయచేసి మెస్ ఇన్‌చార్జ్ (MessMate AI) ను అడగండి.",
+                "Ee question Mess module ki sambandinchindi. Please Mess Incharge ni adagandi.",
+            )
         if _has_kw(ql, _COMP_KW) or _has_kw(ql, ("approve leave", "parent approval", "extension", "pending warden", "announcement")):
-            return "Leave approvals, extension decisions, and hostel complaints are handled by the Hostel Warden. Please contact the Warden."
-        if _has_kw(ql, _ADMIN_KW) or _has_kw(ql, ("staff list", "student list", "hostel capacity")):
-            return "Student/staff management and college administration are handled by the College Admin."
+            return _L(
+                lang,
+                "Leave approvals, extension decisions, and hostel complaints belong to the Hostel Warden. Please ask the Warden (WardenMate AI).",
+                "సెలవు ఆమోదాలు, ఎక్స్‌టెన్షన్లు మరియు హాస్టల్ ఫిర్యాదులు వార్డెన్ విభాగంలో ఉంటాయి. దయచేసి వార్డెన్ (WardenMate AI) ను అడగండి.",
+            )
+        if _has_kw(ql, _ADMIN_KW) or _has_kw(ql, ("staff list", "student list", "hostel capacity", "college code")):
+            return _L(
+                lang,
+                "Student/staff management and college administration belong to the College Admin (CampusAdmin AI).",
+                "విద్యార్థులు/సిబ్బంది మరియు కాలేజ్ అడ్మిన్ వివరాలు కాలేజ్ అడ్మిన్ (CampusAdmin AI) చూస్తారు.",
+            )
 
     elif key == "messmate":
         if _has_kw(ql, _LEAVE_KW) or _has_kw(ql, _COMP_KW) or _has_kw(ql, ("sos", "announcement", "curfew", "visiting")):
-            return "Leave requests, outpasses, complaints, and SOS/hostel rules are handled by the Hostel Warden. Please contact the Warden."
+            return _L(
+                lang,
+                "Leave requests, outpasses, complaints, and SOS/hostel rules belong to the Hostel Warden. Please ask the Hostel Warden (WardenMate AI).",
+                "సెలవు అభ్యర్థనలు, అవుట్‌పాస్‌లు, ఫిర్యాదులు మరియు హాస్టల్ నియమాలు వార్డెన్ విభాగానికి సంబంధించినవి. దయచేసి వార్డెన్ (WardenMate AI) ను అడగండి.",
+                "Leave requests, outpasses, complaints Warden module lo untayi. Please Warden ni adagandi.",
+            )
         if _has_kw(ql, ("gate", "exit", "return", "watchman", "pass code")):
-            return "Gate pass verification and student exit/return tracking are handled by the Watchman."
-        if _has_kw(ql, _ADMIN_KW) or _has_kw(ql, ("staff", "hostel capacity", "college code")):
-            return "College, student, staff, and hostel administration are handled by the College Admin."
+            return _L(
+                lang,
+                "Gate pass verification and student exit/return tracking belong to the Watchman (SecureGate AI).",
+                "గేట్ పాస్ వెరిఫికేషన్ మరియు ఎగ్జిట్/రిటర్న్ వివరాలు వాచ్‌మ్యాన్ (SecureGate AI) విభాగంలో ఉంటాయి.",
+            )
+        if _has_kw(ql, ("register college", "college code", "add student", "delete student", "csv upload", "add staff", "remove staff", "hostel capacity", "create hostel", "add hostel", "staff")):
+            return _L(
+                lang,
+                "College, student, staff, and hostel administration belong to the College Admin. Please ask the College Admin (CampusAdmin AI).",
+                "కాలేజ్, విద్యార్థులు, సిబ్బంది మరియు హాస్టళ్ల నిర్వహణ కాలేజ్ అడ్మిన్ విభాగంలో ఉంటుంది. దయచేసి College Admin ను అడగండి.",
+            )
 
     elif key == "hostelbuddy":
-        if _has_kw(ql, ("other student", "all students", "everyone", "another student", "classmate", "friend leave", "friend room", "all complaints", "staff list")):
-            return "For privacy, I can only access your own hostel profile, leaves, complaints, and mess attendance. Please contact the Hostel Warden or College Admin for college-wide queries."
+        if _has_kw(ql, ("other student", "all students", "everyone", "another student", "classmate", "friend leave", "friend room", "all complaints", "staff list", "add student", "add staff", "verify payment", "mess revenue", "total collected")):
+            return _L(
+                lang,
+                "For privacy, I only access your own hostel profile, leaves, mess bill, and complaints. Please ask your Hostel Warden or College Admin for college-wide or other students' queries.",
+                "గోప్యత కారణంగా నేను మీ వ్యక్తిగత హాస్టల్, సెలవు, మెస్ బిల్లు మరియు ఫిర్యాదు వివరాలు మాత్రమే చూపించగలను. ఇతర వివరాలు కోసం వార్డెన్ లేదా కాలేజ్ అడ్మిన్‌ను సంప్రదించండి.",
+            )
         if _has_kw(ql, ("gate log", "mark exit", "mark return", "who is outside")):
-            return "Live gate logs and tracking who is outside are handled by the Watchman and Hostel Warden."
+            return _L(
+                lang,
+                "Live gate logs and tracking who is outside belong to the Watchman and Hostel Warden.",
+                "గేట్ లాగ్‌లు మరియు బయట ఉన్నవారి వివరాలు వాచ్‌మ్యాన్ మరియు వార్డెన్ చూస్తారు.",
+            )
 
     elif key == "joinmate":
-        if _has_kw(ql, ("today menu", "mess menu", "attendance", "my leave", "my room", "my complaint", "gate log", "overdue", "sos", "open complaints", "pending leave", "how many students", "how many members")):
-            return "I am focused on public registration and login guidance (Student Join, College Code, Roll Number, Password rules, and College Registration). Please sign in to your Student or Staff/Admin account to view live hostel data."
+        if _has_kw(ql, ("today menu", "mess menu", "attendance", "my leave", "my room", "my complaint", "gate log", "overdue", "sos", "open complaints", "pending leave", "how many students", "how many members", "mess bill")):
+            return _L(
+                lang,
+                "I help with public registration and login guidance (Student Join, College Code, Roll Number, Password rules, and College Registration). Please log in to your Student or Staff/Admin account to ask about live hostel/mess data.",
+                "నేను కొత్త రిజిస్ట్రేషన్ మరియు లాగిన్ సహాయం కోసం మాత్రమే అందుబాటులో ఉన్నాను. లైవ్ హాస్టల్/మెస్ వివరాలు కోసం దయచేసి మీ Student లేదా Staff/Admin ఖాతాలో లాగిన్ అవ్వండి.",
+            )
 
     return None
 
@@ -708,8 +1029,9 @@ def _check_scope_redirect(key, q):
 def answer(user, q, history=None):
     key = resolve_assistant_key(user)
     meta = ASSISTANTS[key]
+    lang = _detect_lang(q)
 
-    chat_reply = _match_chitchat(key, user, q)
+    chat_reply = _match_chitchat(key, user, q, lang=lang)
     if chat_reply:
         return {
             "answer": chat_reply,
@@ -718,7 +1040,7 @@ def answer(user, q, history=None):
             "assistant": get_assistant_profile(user, key),
         }
 
-    redirect_msg = _check_scope_redirect(key, q)
+    redirect_msg = _check_scope_redirect(key, q, lang=lang)
     if redirect_msg:
         return {
             "answer": redirect_msg,
@@ -736,10 +1058,16 @@ def answer(user, q, history=None):
     }
     ctx, data = builders[key](user, q)
     cid = user.get("college_id")
-    docs = retrieve(q, college_id=cid)
+    docs = retrieve(_expand_telugu_intents(q), college_id=cid)
     sources = [d["title"] for d in docs]
 
-    system = meta["prompt"] + "\n\nAuthorized Live HostelNexa Context:\n" + "\n".join(ctx)
+    lang_rule = (
+        "\nIMPORTANT: The user wrote in Telugu script. Reply naturally and clearly in Telugu script (తెలుగు) using ONLY the authorized context."
+        if lang == "te" else
+        "\nIMPORTANT: The user wrote in Tanglish (Romanized Telugu). Reply in clear Tanglish or Telugu."
+        if lang == "tanglish" else ""
+    )
+    system = meta["prompt"] + lang_rule + "\n\nAuthorized Live HostelNexa Context:\n" + "\n".join(ctx)
     out = llm(system, q, 600, history=history)
     if out:
         return {
@@ -749,7 +1077,7 @@ def answer(user, q, history=None):
             "assistant": get_assistant_profile(user, key),
         }
 
-    ans, fb_sources = _fallback_role(key, user, q, data)
+    ans, fb_sources = _fallback_role(key, user, q, data, lang=lang)
     return {
         "answer": ans,
         "sources": fb_sources or sources,
@@ -760,7 +1088,8 @@ def answer(user, q, history=None):
 
 def answer_public(q, history=None, tab="student_join"):
     meta = ASSISTANTS["joinmate"]
-    chat_reply = _match_chitchat("joinmate", None, q)
+    lang = _detect_lang(q)
+    chat_reply = _match_chitchat("joinmate", None, q, lang=lang)
     if chat_reply:
         return {
             "answer": chat_reply,
@@ -768,7 +1097,7 @@ def answer_public(q, history=None, tab="student_join"):
             "engine": "Rules",
             "assistant": get_assistant_profile(None, "joinmate"),
         }
-    redirect_msg = _check_scope_redirect("joinmate", q)
+    redirect_msg = _check_scope_redirect("joinmate", q, lang=lang)
     if redirect_msg:
         return {
             "answer": redirect_msg,
@@ -777,7 +1106,11 @@ def answer_public(q, history=None, tab="student_join"):
             "assistant": get_assistant_profile(None, "joinmate"),
         }
     ctx, data = _ctx_joinmate(tab)
-    system = meta["prompt"] + "\n\nPublic Onboarding Rules:\n" + "\n".join(ctx)
+    lang_rule = (
+        "\nIMPORTANT: Reply in Telugu script (తెలుగు)." if lang == "te"
+        else "\nIMPORTANT: Reply in clear Tanglish." if lang == "tanglish" else ""
+    )
+    system = meta["prompt"] + lang_rule + "\n\nPublic Onboarding Rules:\n" + "\n".join(ctx)
     out = llm(system, q, 500, history=history)
     if out:
         return {
@@ -786,7 +1119,7 @@ def answer_public(q, history=None, tab="student_join"):
             "engine": engine_name(),
             "assistant": get_assistant_profile(None, "joinmate"),
         }
-    ans, fb_sources = _fallback_role("joinmate", None, q, data)
+    ans, fb_sources = _fallback_role("joinmate", None, q, data, lang=lang)
     return {
         "answer": ans,
         "sources": fb_sources,
@@ -905,7 +1238,7 @@ def _to_date(s, now):
         return None
 
 def parse_leave_text(text):
-    now = datetime.now()
+    now = now_ist()
     out = llm("Extract hostel leave details. Today is " + now.strftime("%A %Y-%m-%d %H:%M") + ". Reply ONLY JSON: {\"destination\": string, \"reason\": string, \"from_dt\": \"YYYY-MM-DDTHH:MM\", \"to_dt\": \"YYYY-MM-DDTHH:MM\"}", text, 200)
     if out:
         try:
@@ -942,7 +1275,7 @@ def parse_leave_text(text):
 
 # ---------------- AI insight for the warden ----------------
 def leave_insight(l):
-    uid, now = l["student_id"], datetime.now()
+    uid, now = l["student_id"], now_ist()
     mine = [x for x in db.leaves.find({"student_id": uid}) if x["_id"] != l["_id"]]
     recent = [x for x in mine if x["created_at"] >= (now - timedelta(days=30)).isoformat()]
     late = sum(1 for x in mine if x.get("status") == "OVERDUE" or x.get("late_minutes", 0) > 15)
@@ -963,4 +1296,152 @@ def summarize_feedback(items, averages):
     low = sorted(averages.items(), key=lambda x: x[1])[0]
     text = f"{len(items)} ratings so far. Lowest rated meal: {low[0]} ({low[1]} stars)."
     nice = llm("Summarise hostel mess feedback for the warden in 2 short sentences with one action suggestion.", text + " Remarks: " + " | ".join(i["remarks"] for i in items[:20] if i["remarks"]), 150)
+    return nice.strip() if nice else text
+
+
+def _format_duration_text(delta: timedelta) -> tuple[str, float]:
+    total_mins = max(0, int(delta.total_seconds() // 60))
+    hours_total = round(delta.total_seconds() / 3600.0, 2)
+    days, rem_mins = divmod(total_mins, 1440)
+    hrs, mins = divmod(rem_mins, 60)
+    parts = []
+    if days:
+        parts.append(f"{days} Day{'s' if days != 1 else ''}")
+    if hrs:
+        parts.append(f"{hrs} Hour{'s' if hrs != 1 else ''}")
+    if mins and not days:
+        parts.append(f"{mins} Min{'s' if mins != 1 else ''}")
+    return (" ".join(parts) if parts else "0 Mins"), hours_total
+
+
+def assist_leave_application(student: dict, d: dict, max_days: int = 7) -> dict:
+    """Validate structured leave fields, detect conflicts/mismatches, and suggest clearer wording without inventing facts."""
+    leave_type = (d.get("leave_type") or "Home Leave").strip()
+    leave_category = (d.get("leave_category") or "Overnight Leave").strip()
+    dest = (d.get("destination") or "").strip()
+    reason = (d.get("reason") or "").strip()
+    detail = (d.get("detailed_explanation") or "").strip()
+    contact = (d.get("contact_number") or "").strip()
+    emg = (d.get("emergency_contact") or "").strip()
+    has_doc = bool(d.get("has_supporting_doc") or d.get("supporting_doc_name"))
+    from_dt_s = (d.get("from_dt") or "").strip()
+    to_dt_s = (d.get("to_dt") or "").strip()
+    polish_only = bool(d.get("polish_only", False))
+
+    issues = []
+    suggestions = []
+    duration_text = "-"
+    duration_hours = 0.0
+    now = now_ist()
+
+    f = t = None
+    if not from_dt_s or not to_dt_s:
+        issues.append("Select both Departure (From Date/Time) and Expected Return (To Date/Time).")
+    else:
+        try:
+            f = datetime.fromisoformat(from_dt_s)
+            t = datetime.fromisoformat(to_dt_s)
+            if t <= f:
+                issues.append("Expected Return date/time must be after the Departure date/time.")
+            else:
+                duration_text, duration_hours = _format_duration_text(t - f)
+                if f < now - timedelta(minutes=30):
+                    issues.append("Departure date/time cannot be in the past.")
+                if (t - f).days > max_days:
+                    issues.append(f"Leave duration exceeds your hostel limit of {max_days} days. Please shorten dates or contact the warden.")
+                # Check overlapping active leave applications
+                active_statuses = ("PENDING_PARENT", "PENDING_WARDEN", "APPROVED", "OUT", "OVERDUE")
+                for lv in db.leaves.find({"student_id": student["_id"], "status": {"$in": active_statuses}}):
+                    try:
+                        lf, lt = datetime.fromisoformat(lv["from_dt"]), datetime.fromisoformat(lv["to_dt"])
+                        if f < lt and t > lf:
+                            issues.append(f"Overlaps with your active leave request {lv['_id']} ({lv['from_dt'].replace('T', ' ')} to {lv['to_dt'].replace('T', ' ')}).")
+                            break
+                    except Exception:
+                        continue
+        except ValueError:
+            issues.append("Enter valid departure and expected return dates/times.")
+
+    if not polish_only:
+        if len(dest) < 2:
+            issues.append("Enter your Destination / Place Visiting.")
+        if len(reason) < 4:
+            issues.append("Enter a clear Reason for Leave (at least a few words).")
+        elif reason.lower() in ("leave", "outpass", "outing", "home", "personal", "emergency", "medical", "work", "na", "none"):
+            suggestions.append("Your leave reason is very brief. Add a specific reason (e.g., family function, medical checkup, weekend home visit) so your parent and warden can review quickly.")
+
+    if f and t and t > f:
+        if leave_category == "Day Out / Short Outing" and duration_hours > 18:
+            suggestions.append(f"Your selected duration is {duration_text}. Consider switching Leave Category to 'Overnight Leave' or 'Multiple-Day Leave'.")
+        elif leave_category == "Multiple-Day Leave" and duration_hours < 20:
+            suggestions.append(f"Your selected duration is {duration_text}. For same-day or short trips, 'Day Out / Short Outing' or 'Overnight Leave' may fit better.")
+        elif leave_category == "Overnight Leave" and duration_hours > 48:
+            suggestions.append(f"Your selected duration is {duration_text}. For stays longer than 2 days, consider selecting 'Multiple-Day Leave'.")
+
+    combined_txt = f"{reason} {detail}".lower()
+    if any(w in combined_txt for w in ("hospital", "doctor", "fever", "sick", "medical", "clinic", "surgery", "health", "injury")) and leave_type not in ("Medical Leave", "Emergency Leave"):
+        suggestions.append("Your reason mentions a health/medical matter. Consider selecting 'Medical Leave' (or 'Emergency Leave') as the Leave Type.")
+    if any(w in combined_txt for w in ("urgent", "emergency", "accident", "critical")) and leave_type != "Emergency Leave":
+        suggestions.append("If this is urgent, switching Leave Type to 'Emergency Leave' helps prioritize warden review.")
+
+    if leave_type == "Medical Leave" and not has_doc:
+        suggestions.append("Medical Leave Tip: Upload a doctor's prescription, clinic slip, or medical document if available to speed up approval.")
+    elif leave_type == "Emergency Leave":
+        if not emg:
+            suggestions.append("Emergency Leave Tip: Provide an Emergency Contact number so the hostel office can reach your guardian immediately if needed.")
+        if len(detail) < 10:
+            suggestions.append("Emergency Leave Tip: Add brief emergency details in Detailed Explanation so the warden understands the urgency.")
+    elif leave_type == "Home Leave" and not dest:
+        suggestions.append("Home Leave Tip: Specify your hometown/address destination and expected return time.")
+
+    if contact and not re.fullmatch(r"[6-9]\d{9}", re.sub(r"\D", "", contact)[-10:] if len(re.sub(r"\D", "", contact)) >= 10 else contact):
+        suggestions.append("Check your Contact Number During Leave — enter a valid 10-digit mobile number.")
+
+    # Build clearer wording suggestion strictly from entered fields (never invent new facts)
+    suggested_reason = reason
+    suggested_explanation = detail
+    engine = "Rules"
+
+    base_reason = reason or detail
+    if base_reason:
+        cleaned = re.sub(r"\s+", " ", base_reason).strip().rstrip(".")
+        cap_reason = cleaned[0].upper() + cleaned[1:] if cleaned else cleaned
+        prompt = (
+            "Rewrite the student's leave reason and explanation to be polite, clear, and formal for a college hostel warden. "
+            "STRICT RULE: Use ONLY the facts provided below. Never invent dates, times, places, medical symptoms, events, or names. "
+            f"Leave Type: {leave_type}. Category: {leave_category}. Destination: {dest or 'not specified'}. "
+            f"Reason: {reason}. Detailed Explanation: {detail or 'none'}. "
+            "Reply ONLY JSON: {\"reason\": \"concise 1-line reason\", \"explanation\": \"polite 1-2 sentence explanation\"}."
+        )
+        out = llm("Hostel leave application writing assistant. Never hallucinate facts.", prompt, 180)
+        if out:
+            try:
+                parsed = json.loads(re.search(r"\{.*\}", out, re.S).group(0))
+                if isinstance(parsed.get("reason"), str) and parsed["reason"].strip():
+                    suggested_reason = parsed["reason"].strip()[:160]
+                if isinstance(parsed.get("explanation"), str) and parsed["explanation"].strip():
+                    suggested_explanation = parsed["explanation"].strip()[:400]
+                engine = "LLM"
+            except Exception:
+                pass
+        if engine == "Rules":
+            suggested_reason = cap_reason
+            place_part = f" to {dest}" if dest else ""
+            dur_part = f" for {duration_text}" if duration_text != "-" else ""
+            if detail:
+                d_clean = re.sub(r"\s+", " ", detail).strip().rstrip(".")
+                suggested_explanation = f"Requesting {leave_type.lower()} ({leave_category.lower()}){place_part}{dur_part}. {d_clean[0].upper() + d_clean[1:]}."
+            else:
+                suggested_explanation = f"Requesting {leave_type.lower()} ({leave_category.lower()}){place_part}{dur_part} due to: {cap_reason}."
+
+    return {
+        "ready": len(issues) == 0,
+        "issues": issues,
+        "suggestions": suggestions,
+        "duration_text": duration_text,
+        "duration_hours": duration_hours,
+        "suggested_reason": suggested_reason,
+        "suggested_explanation": suggested_explanation,
+        "engine": engine,
+    }
     return nice.strip() if nice else text

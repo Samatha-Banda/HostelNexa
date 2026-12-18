@@ -3,12 +3,12 @@ from datetime import datetime
 from email.message import EmailMessage
 from dotenv import load_dotenv
 from db import db, new_id
+from time_sync import now_iso
 
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
 
 
-def now_iso():
-    return datetime.now().isoformat(timespec="seconds")
+# now_iso is imported from time_sync for real synced IST timestamps
 
 
 def notify(user_id, title, message, type="info", college_id=None):
